@@ -6,6 +6,7 @@ import java.util.Map;
 
 public record EvalConfig(
 
+        String provider,
         String model,
         Map<String, String> labels,
         Map<String, String> properties
@@ -26,7 +27,8 @@ public record EvalConfig(
 
     public List<String> arguments() {
         List<String> arguments = new ArrayList<>();
-        arguments.add("--spring.ai.ollama.chat.options.model=" + model);
+        arguments.add("--ai.provider=" + provider);
+        arguments.add("--ai.model=" + model);
 
         properties.forEach((property, value) -> arguments.add("--" + property + "=" + value));
 

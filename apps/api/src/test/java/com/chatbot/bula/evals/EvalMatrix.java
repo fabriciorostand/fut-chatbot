@@ -8,7 +8,7 @@ import java.util.Map;
 public record EvalMatrix(
 
         int repetitions,
-        List<String> models,
+        Map<String, List<String>> models,
         Map<String, Map<String, String>> parameters,
         List<Redundancy> redundancies
 
@@ -20,11 +20,13 @@ public record EvalMatrix(
     public List<EvalConfig> configs() {
         List<EvalConfig> configs = new ArrayList<>();
 
-        for (String model : models) {
-            for (Map<String, String> labels : combinations()) {
-                configs.add(new EvalConfig(model, labels, valuesOf(labels)));
+        models.forEach((provider, names) -> {
+            for (String model : names) {
+                for (Map<String, String> labels : combinations()) {
+                    configs.add(new EvalConfig(provider, model, labels, valuesOf(labels)));
+                }
             }
-        }
+        });
 
         return configs;
     }

@@ -81,6 +81,32 @@ class ExpectedSourcesTest {
         assertThat(expectedSources.missingIn(List.of(passage), List.of("Decreto 12.807/2025, Anexo único"))).isEmpty();
     }
 
+    @Test
+    void acceptsAnyOfAlternativeSources() {
+        String source = "Lei 14.133/2021, art. 6, XXIII|Instrução Normativa 81/2022, art. 3, I";
+
+        assertThat(expectedSources.missingIn(List.of(passageOfInstruction81(List.of("I", "II"))), List.of(source))).isEmpty();
+    }
+
+    @Test
+    void missesSourceWhenNoAlternativeIsRetrieved() {
+        String source = "Lei 14.133/2021, art. 6, XXIII|Instrução Normativa 81/2022, art. 3, I";
+
+        assertThat(expectedSources.missingIn(List.of(passageOfInstruction81(List.of("V"))), List.of(source)))
+                .containsExactly(source);
+    }
+
+    private Document passageOfInstruction81(List<String> clauses) {
+        return new Document("Art. 3º Para fins do disposto nesta Instrução Normativa, considera-se:", Map.of(
+                "documento", "81/2022",
+                "norma", "Instrução Normativa",
+                "artigo", "3",
+                "anexo", "",
+                "paragrafo", List.of(),
+                "inciso", Map.of("caput", clauses)
+        ));
+    }
+
     private Document passageOfArticle75(List<String> paragraphs, Map<String, List<String>> clauses) {
         return new Document("Art. 75. É dispensável a licitação:", Map.of(
                 "documento", "14.133/2021",

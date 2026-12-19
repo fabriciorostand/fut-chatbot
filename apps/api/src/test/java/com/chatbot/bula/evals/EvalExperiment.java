@@ -24,6 +24,7 @@ public record EvalExperiment(
 
     public String description() {
         List<String> settings = new ArrayList<>();
+        settings.add("fornecedor=" + config.provider());
         settings.add("modelo=" + config.model());
 
         config.properties().forEach((property, value) -> settings.add(property + "=" + value));
@@ -37,6 +38,7 @@ public record EvalExperiment(
                 .put("langfuse.experiment.id", id)
                 .put("langfuse.experiment.name", name)
                 .put("langfuse.experiment.dataset.id", datasetId)
+                .put("langfuse.experiment.metadata.fornecedor", config.provider())
                 .put("langfuse.experiment.metadata.modelo", config.model())
                 .put("langfuse.experiment.metadata.configuracao", config.name())
                 .put("langfuse.experiment.metadata.execucao", execution)

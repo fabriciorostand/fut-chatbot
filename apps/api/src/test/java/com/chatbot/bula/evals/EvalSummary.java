@@ -2,7 +2,6 @@ package com.chatbot.bula.evals;
 
 import java.util.List;
 import java.util.Locale;
-import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.ToDoubleFunction;
 
@@ -18,54 +17,74 @@ public class EvalSummary {
         return String.format(Locale.ROOT, "%.0f%%", value * 100);
     }
 
-    public int answers() {
+    public int conversations() {
         return results.size();
     }
 
-    public long passedAnswers() {
+    public long passedConversations() {
         return results.stream()
                 .filter(EvalResult::passed)
                 .count();
     }
 
-    public long unexpectedAbstentions() {
+    public List<EvalAnswer> answers() {
         return results.stream()
-                .filter(EvalResult::abstainedUnexpectedly)
+                .flatMap(result -> result.answers().stream())
+                .toList();
+    }
+
+    public long unexpectedAbstentions() {
+        return answers().stream()
+                .filter(EvalAnswer::abstainedUnexpectedly)
                 .count();
     }
 
     public double passRate() {
-        return average(result -> result.passed() ? 1.0 : 0.0);
+        return average(results, result -> result.passed() ? 1.0 : 0.0);
     }
 
     public double sourceRecall() {
-        return average(EvalResult::sourceRecall);
+        return average(results, EvalResult::sourceRecall);
     }
 
     public double termCoverage() {
-        return average(EvalResult::termCoverage);
+        return average(results, EvalResult::termCoverage);
     }
 
     public double averageSeconds() {
-        return average(result -> result.elapsed().toMillis() / 1000.0);
+        return average(answers(), answer -> answer.elapsed().toMillis() / 1000.0);
     }
 
-    public long consistentQuestions() {
-        return questionIds().stream()
-                .filter(id -> ofQuestion(id).passedAnswers() == ofQuestion(id).answers())
+    public long consistentCases() {
+        return caseIds().stream()
+                .filter(id -> ofCase(id).passedConversations() == ofCase(id).conversations())
                 .count();
     }
 
-    public List<String> questionIds() {
+    public List<String> caseIds() {
+        return cases().stream()
+                .map(EvalCase::id)
+                .toList();
+    }
+
+    public List<EvalCase> cases() {
         return results.stream()
-                .map(result -> result.evalCase().id())
+                .map(EvalResult::evalCase)
                 .distinct()
                 .toList();
     }
 
-    public List<String> groups(Function<EvalCase, String> grouping) {
-        return results.stream()
-                .map(result -> grouping.apply(result.evalCase()))
+    public List<String> categories() {
+        return cases().stream()
+                .map(EvalCase::category)
+                .distinct()
+                .toList();
+    }
+
+    public List<String> intents() {
+        return cases().stream()
+                .flatMap(evalCase -> evalCase.turns().stream())
+                .map(EvalTurn::intent)
                 .distinct()
                 .toList();
     }
@@ -78,7 +97,16 @@ public class EvalSummary {
         return new EvalSummary(matching);
     }
 
-    public EvalSummary ofQuestion(String id) {
+    public EvalSummary matchingTurns(Predicate<EvalTurn> filter) {
+        List<EvalResult> matching = results.stream()
+                .map(result -> result.answersTo(filter))
+                .filter(result -> !result.answers().isEmpty())
+                .toList();
+
+        return new EvalSummary(matching);
+    }
+
+    public EvalSummary ofCase(String id) {
         return matching(evalCase -> evalCase.id().equals(id));
     }
 
@@ -94,8 +122,8 @@ public class EvalSummary {
         return results;
     }
 
-    private double average(ToDoubleFunction<EvalResult> metric) {
-        return results.stream()
+    private <T> double average(List<T> items, ToDoubleFunction<T> metric) {
+        return items.stream()
                 .mapToDouble(metric)
                 .average()
                 .orElse(0.0);

@@ -27,6 +27,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -69,7 +70,7 @@ public class EvalRunner {
 
     public void warmUp(EvalCase evalCase) {
         try (Scope scope = Context.root().with(Span.wrap(UNSAMPLED)).makeCurrent()) {
-            answer(evalCase, 0);
+            converse(evalCase, 0);
         }
     }
 
@@ -82,7 +83,7 @@ public class EvalRunner {
         baggage.forEach((key, entry) -> span.setAttribute(key, entry.getValue()));
 
         try (Scope scope = Context.current().with(span).with(baggage).makeCurrent()) {
-            EvalResult result = answer(evalCase, experiment.repetition());
+            EvalResult result = converse(evalCase, experiment.repetition());
 
             describe(span, result, experiment);
             langfuse.score(span.getSpanContext(), result);
@@ -93,18 +94,39 @@ public class EvalRunner {
         }
     }
 
-    private EvalResult answer(EvalCase evalCase, int repetition) {
-        Instant start = Instant.now();
+    private EvalResult converse(EvalCase evalCase, int repetition) {
+        List<EvalAnswer> answers = new ArrayList<>();
+        String path = "/first-message";
+        UUID chatId = null;
 
-        ResponseEntity<byte[]> response = restClient.post()
-                .uri("/first-message")
+        for (EvalTurn turn : evalCase.turns()) {
+            Instant start = Instant.now();
+            ResponseEntity<byte[]> response = send(path, turn.question());
+            Duration elapsed = Duration.between(start, Instant.now());
+
+            if (chatId == null) {
+                chatId = UUID.fromString(response.getHeaders().getFirst("X-Chat-Id"));
+                path = "/" + chatId + "/messages";
+            }
+
+            answers.add(answerTo(turn, chatId, response, elapsed));
+        }
+
+        return new EvalResult(evalCase, repetition, answers);
+    }
+
+    private ResponseEntity<byte[]> send(String path, String question) {
+        return restClient.post()
+                .uri(path)
                 .headers(headers -> propagator.inject(Context.current(), headers, HEADERS))
                 .contentType(MediaType.APPLICATION_JSON)
                 .accept(MediaType.TEXT_EVENT_STREAM)
-                .body(Map.of("message", evalCase.question()))
+                .body(Map.of("message", question))
                 .retrieve()
                 .toEntity(byte[].class);
+    }
 
+    private EvalAnswer answerTo(EvalTurn turn, UUID chatId, ResponseEntity<byte[]> response, Duration elapsed) {
         List<MessageResponse> messages = messagesOf(new String(response.getBody(), StandardCharsets.UTF_8));
 
         String answer = messages.stream()
@@ -114,11 +136,10 @@ public class EvalRunner {
         List<String> sources = messages.get(messages.size() - 1)
                 .sources();
 
-        UUID chatId = UUID.fromString(response.getHeaders().getFirst("X-Chat-Id"));
         List<Document> passages = chatRequests.passagesOf(chatId);
-        List<String> missingSources = expectedSources.missingIn(passages, evalCase.expectedSources());
+        List<String> missingSources = expectedSources.missingIn(passages, turn.expectedSources());
 
-        return new EvalResult(evalCase, repetition, sources, missingSources, answer, Duration.between(start, Instant.now()));
+        return new EvalAnswer(turn, sources, missingSources, answer, elapsed);
     }
 
     private List<MessageResponse> messagesOf(String stream) {
@@ -130,10 +151,18 @@ public class EvalRunner {
 
     private void describe(Span span, EvalResult result, EvalExperiment experiment) {
         EvalCase evalCase = result.evalCase();
+        List<String> answers = result.answers()
+                .stream()
+                .map(EvalAnswer::answer)
+                .toList();
+        List<List<String>> retrievedSources = result.answers()
+                .stream()
+                .map(EvalAnswer::retrievedSources)
+                .toList();
 
-        span.setAttribute("langfuse.observation.input", jsonMapper.writeValueAsString(evalCase.question()));
-        span.setAttribute("langfuse.observation.output", jsonMapper.writeValueAsString(result.answer()));
-        span.setAttribute("langfuse.observation.metadata.retrievedSources", jsonMapper.writeValueAsString(result.retrievedSources()));
+        span.setAttribute("langfuse.observation.input", jsonMapper.writeValueAsString(evalCase.questions()));
+        span.setAttribute("langfuse.observation.output", jsonMapper.writeValueAsString(answers));
+        span.setAttribute("langfuse.observation.metadata.retrievedSources", jsonMapper.writeValueAsString(retrievedSources));
         span.setAttribute("langfuse.experiment.description", experiment.description());
         span.setAttribute("langfuse.experiment.item.expected_output", jsonMapper.writeValueAsString(evalCase.expectedOutput()));
         evalCase.metadata()

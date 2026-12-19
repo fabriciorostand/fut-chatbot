@@ -30,14 +30,14 @@ public class EvalRanking {
     }
 
     private String render() {
-        List<String> intents = reports.get(0).summary().groups(EvalCase::intent);
+        List<String> intents = reports.get(0).summary().intents();
         StringBuilder ranking = new StringBuilder("# Ranking das configurações\n\n");
 
         ranking.append("| # | Configuração | Aprovação | Sempre aprovadas | ");
         intents.forEach(intent -> ranking.append(intent).append(" | "));
-        ranking.append("revogada | abstenção | coloquial | Fontes | Termos | Tempo médio | Duração |\n|---|---|---|---|");
+        ranking.append("revogada | abstenção | coloquial | multi-turno | Fontes | Termos | Tempo médio | Duração |\n|---|---|---|---|");
         intents.forEach(intent -> ranking.append("---|"));
-        ranking.append("---|---|---|---|---|---|---|\n");
+        ranking.append("---|---|---|---|---|---|---|---|\n");
 
         for (int position = 0; position < reports.size(); position++) {
             ranking.append(row(position + 1, reports.get(position), intents));
@@ -53,14 +53,15 @@ public class EvalRanking {
         row.append("| ").append(position)
                 .append(" | [").append(report.config().name()).append("](").append(report.config().fileName()).append(".md)")
                 .append(" | ").append(percent(summary.passRate()))
-                .append(" | ").append(summary.consistentQuestions()).append("/").append(summary.questionIds().size())
+                .append(" | ").append(summary.consistentCases()).append("/").append(summary.caseIds().size())
                 .append(" | ");
 
-        intents.forEach(intent -> row.append(percent(summary.matching(evalCase -> evalCase.intent().equals(intent)).passRate())).append(" | "));
+        intents.forEach(intent -> row.append(percent(summary.matchingTurns(turn -> turn.intent().equals(intent)).passRate())).append(" | "));
 
-        return row.append(percent(summary.matching(evalCase -> evalCase.flags().isRevoked()).passRate()))
-                .append(" | ").append(percent(summary.matching(evalCase -> evalCase.flags().expectsAbstention()).passRate()))
-                .append(" | ").append(percent(summary.matching(evalCase -> evalCase.flags().isColloquial()).passRate()))
+        return row.append(percent(summary.matchingTurns(turn -> turn.flags().isRevoked()).passRate()))
+                .append(" | ").append(percent(summary.matchingTurns(turn -> turn.flags().expectsAbstention()).passRate()))
+                .append(" | ").append(percent(summary.matchingTurns(turn -> turn.flags().isColloquial()).passRate()))
+                .append(" | ").append(percent(summary.matching(EvalCase::isMultiTurn).passRate()))
                 .append(" | ").append(percent(summary.sourceRecall()))
                 .append(" | ").append(percent(summary.termCoverage()))
                 .append(" | ").append(String.format(Locale.ROOT, "%.1fs", summary.averageSeconds()))

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
+import java.util.function.Function;
 
 public class Langfuse {
 
@@ -61,14 +62,14 @@ public class Langfuse {
 
     public void score(SpanContext span, EvalResult result) {
         send(List.of(
-                Score.ofItem(span, "aprovada", result.passed() ? 1 : 0, "BOOLEAN", rejection(result)),
-                Score.ofItem(span, "fontes", result.sourceRecall(), "NUMERIC", missing(result.missingSources())),
-                Score.ofItem(span, "termos", result.termCoverage(), "NUMERIC", missing(result.missingTerms()))
+                Score.ofItem(span, "aprovada", result.passed() ? 1 : 0, "BOOLEAN", comment(result, this::rejection)),
+                Score.ofItem(span, "fontes", result.sourceRecall(), "NUMERIC", comment(result, answer -> missing(answer.missingSources()))),
+                Score.ofItem(span, "termos", result.termCoverage(), "NUMERIC", comment(result, answer -> missing(answer.missingTerms())))
         ));
     }
 
     public void scoreRun(EvalExperiment experiment, EvalSummary summary) {
-        String comment = summary.passedAnswers() + "/" + summary.answers() + " respostas aprovadas";
+        String comment = summary.passedConversations() + "/" + summary.conversations() + " conversas aprovadas";
 
         send(List.of(
                 Score.ofRun(experiment, "taxa-aprovacao", summary.passRate(), comment),
@@ -95,18 +96,36 @@ public class Langfuse {
                 .toBodilessEntity();
     }
 
-    private String rejection(EvalResult result) {
-        List<String> reasons = new ArrayList<>();
+    private String comment(EvalResult result, Function<EvalAnswer, String> reason) {
+        List<String> comments = new ArrayList<>();
 
-        if (!result.forbiddenFound().isEmpty()) {
-            reasons.add("Termos proibidos: " + String.join(", ", result.forbiddenFound()));
+        for (int index = 0; index < result.answers().size(); index++) {
+            String ofAnswer = reason.apply(result.answers().get(index));
+
+            if (ofAnswer != null) {
+                comments.add("Turno " + (index + 1) + " — " + ofAnswer);
+            }
         }
 
-        if (result.missesRevocationWarning()) {
+        if (comments.isEmpty()) {
+            return null;
+        }
+
+        return String.join("\n", comments);
+    }
+
+    private String rejection(EvalAnswer answer) {
+        List<String> reasons = new ArrayList<>();
+
+        if (!answer.forbiddenFound().isEmpty()) {
+            reasons.add("Termos proibidos: " + String.join(", ", answer.forbiddenFound()));
+        }
+
+        if (answer.missesRevocationWarning()) {
             reasons.add("Não avisou que a norma foi revogada");
         }
 
-        if (result.missesAbstention()) {
+        if (answer.missesAbstention()) {
             reasons.add("Não avisou que a informação não está na base");
         }
 

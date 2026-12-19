@@ -36,15 +36,23 @@ class EvalDatasetTest {
             EvalCase original = byId.get(variant.variantOf());
 
             assertThat(original).isNotNull();
-            assertThat(variant.expectedSources()).isEqualTo(original.expectedSources());
-            assertThat(variant.expectedTerms()).isEqualTo(original.expectedTerms());
+            assertThat(variant.turns()).extracting(EvalTurn::expectedSources)
+                    .isEqualTo(original.turns().stream().map(EvalTurn::expectedSources).toList());
+            assertThat(variant.turns()).extracting(EvalTurn::expectedTerms)
+                    .isEqualTo(original.turns().stream().map(EvalTurn::expectedTerms).toList());
         });
     }
 
     @Test
     void onlyVariantsAreColloquial() throws IOException {
         assertThat(questions()).allSatisfy(evalCase ->
-                assertThat(evalCase.flags().isColloquial()).isEqualTo(evalCase.isVariant()));
+                assertThat(evalCase.turns()).allSatisfy(turn ->
+                        assertThat(turn.flags().isColloquial()).isEqualTo(evalCase.isVariant())));
+    }
+
+    @Test
+    void everyCaseHasTurns() throws IOException {
+        assertThat(questions()).allSatisfy(evalCase -> assertThat(evalCase.turns()).isNotEmpty());
     }
 
     private List<EvalCase> questions() throws IOException {

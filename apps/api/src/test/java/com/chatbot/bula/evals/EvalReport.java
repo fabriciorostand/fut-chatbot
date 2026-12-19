@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.function.Function;
 
 import static com.chatbot.bula.evals.EvalSummary.percent;
 
@@ -39,8 +38,8 @@ public class EvalReport {
 
     public String headline() {
         return "Aprovação: " + percent(summary.passRate())
-                + " (" + summary.passedAnswers() + "/" + summary.answers() + " respostas)"
-                + " | Sempre aprovadas: " + summary.consistentQuestions() + "/" + summary.questionIds().size()
+                + " (" + summary.passedConversations() + "/" + summary.conversations() + " conversas)"
+                + " | Sempre aprovadas: " + summary.consistentCases() + "/" + summary.caseIds().size()
                 + " | Fontes: " + percent(summary.sourceRecall())
                 + " | Termos: " + percent(summary.termCoverage())
                 + " | Tempo médio: " + seconds(summary.averageSeconds())
@@ -62,21 +61,22 @@ public class EvalReport {
         report.append("# ").append(config.name()).append("\n\n");
         report.append(properties());
         report.append("- ").append(headline()).append("\n\n");
-        report.append(byGroup("Categoria", EvalCase::category));
-        report.append(byGroup("Intenção", EvalCase::intent));
+        report.append(byCategory());
+        report.append(byIntent());
         report.append(byFlag());
         report.append(byVariant());
-        report.append(byQuestion());
+        report.append(byTurn());
+        report.append(byCase());
 
-        for (String id : summary.questionIds()) {
-            report.append(details(summary.ofQuestion(id)));
+        for (String id : summary.caseIds()) {
+            report.append(details(summary.ofCase(id)));
         }
 
         return report.toString();
     }
 
     private String properties() {
-        StringBuilder section = new StringBuilder("- Modelo: `" + config.model() + "`\n");
+        StringBuilder section = new StringBuilder("- Fornecedor: `" + config.provider() + "`\n- Modelo: `" + config.model() + "`\n");
 
         config.properties()
                 .forEach((property, value) -> section.append("- `").append(property).append("=").append(value).append("`\n"));
@@ -84,31 +84,40 @@ public class EvalReport {
         return section.toString();
     }
 
-    private String byGroup(String title, Function<EvalCase, String> grouping) {
-        Map<String, EvalSummary> groups = new LinkedHashMap<>();
+    private String byCategory() {
+        Map<String, EvalSummary> categories = new LinkedHashMap<>();
 
-        summary.groups(grouping)
-                .forEach(group -> groups.put(group, summary.matching(evalCase -> grouping.apply(evalCase).equals(group))));
+        summary.categories()
+                .forEach(category -> categories.put(category, summary.matching(evalCase -> evalCase.category().equals(category))));
 
-        return table(title, groups);
+        return table("Categoria", categories);
+    }
+
+    private String byIntent() {
+        Map<String, EvalSummary> intents = new LinkedHashMap<>();
+
+        summary.intents()
+                .forEach(intent -> intents.put(intent, summary.matchingTurns(turn -> turn.intent().equals(intent))));
+
+        return table("Intenção", intents);
     }
 
     private String byFlag() {
         Map<String, EvalSummary> flags = new LinkedHashMap<>();
 
-        flags.put("revogada", summary.matching(evalCase -> evalCase.flags().isRevoked()));
-        flags.put("ambígua", summary.matching(evalCase -> evalCase.flags().isAmbiguous()));
-        flags.put("várias fontes", summary.matching(EvalCase::multiSource));
-        flags.put("abstenção", summary.matching(evalCase -> evalCase.flags().expectsAbstention()));
-        flags.put("coloquial", summary.matching(evalCase -> evalCase.flags().isColloquial()));
+        flags.put("revogada", summary.matchingTurns(turn -> turn.flags().isRevoked()));
+        flags.put("ambígua", summary.matchingTurns(turn -> turn.flags().isAmbiguous()));
+        flags.put("várias fontes", summary.matchingTurns(EvalTurn::multiSource));
+        flags.put("abstenção", summary.matchingTurns(turn -> turn.flags().expectsAbstention()));
+        flags.put("coloquial", summary.matchingTurns(turn -> turn.flags().isColloquial()));
+        flags.put("multi-turno", summary.matching(EvalCase::isMultiTurn));
 
         return table("Flag", flags) + unexpectedAbstentions();
     }
 
     private String byVariant() {
-        List<EvalCase> variants = summary.questionIds()
+        List<EvalCase> variants = summary.cases()
                 .stream()
-                .map(id -> summary.ofQuestion(id).results().get(0).evalCase())
                 .filter(EvalCase::isVariant)
                 .toList();
 
@@ -119,13 +128,13 @@ public class EvalReport {
         StringBuilder section = new StringBuilder("## Variações\n\n| Variação | Original | Aprovadas | Aprovadas na original | Fontes | Fontes na original |\n|---|---|---|---|---|---|\n");
 
         for (EvalCase variant : variants) {
-            EvalSummary ofVariant = summary.ofQuestion(variant.id());
-            EvalSummary ofOriginal = summary.ofQuestion(variant.variantOf());
+            EvalSummary ofVariant = summary.ofCase(variant.id());
+            EvalSummary ofOriginal = summary.ofCase(variant.variantOf());
 
             section.append("| ").append(variant.id())
                     .append(" | ").append(variant.variantOf())
-                    .append(" | ").append(ofVariant.passedAnswers()).append("/").append(ofVariant.answers())
-                    .append(" | ").append(ofOriginal.passedAnswers()).append("/").append(ofOriginal.answers())
+                    .append(" | ").append(ofVariant.passedConversations()).append("/").append(ofVariant.conversations())
+                    .append(" | ").append(ofOriginal.passedConversations()).append("/").append(ofOriginal.conversations())
                     .append(" | ").append(percent(ofVariant.sourceRecall()))
                     .append(" | ").append(percent(ofOriginal.sourceRecall()))
                     .append(" |\n");
@@ -134,10 +143,46 @@ public class EvalReport {
         return section.append("\n").toString();
     }
 
-    private String unexpectedAbstentions() {
-        EvalSummary answerable = summary.matching(evalCase -> !evalCase.flags().expectsAbstention());
+    private String byTurn() {
+        List<EvalCase> conversations = summary.cases()
+                .stream()
+                .filter(EvalCase::isMultiTurn)
+                .toList();
 
-        return "Abstenções indevidas: " + answerable.unexpectedAbstentions() + " de " + answerable.answers()
+        if (conversations.isEmpty()) {
+            return "";
+        }
+
+        StringBuilder section = new StringBuilder("## Conversas\n\n| Id | Turno | Pergunta | Aprovadas | Fontes | Termos | Tempo médio |\n|---|---|---|---|---|---|---|\n");
+
+        conversations.forEach(conversation -> section.append(turnsOf(conversation)));
+
+        return section.append("\n").toString();
+    }
+
+    private String turnsOf(EvalCase conversation) {
+        StringBuilder rows = new StringBuilder();
+
+        for (EvalTurn turn : conversation.turns()) {
+            EvalSummary ofTurn = summary.ofCase(conversation.id()).matchingTurns(turn::equals);
+
+            rows.append("| ").append(conversation.id())
+                    .append(" | ").append(conversation.turns().indexOf(turn) + 1)
+                    .append(" | ").append(turn.question())
+                    .append(" | ").append(ofTurn.passedConversations()).append("/").append(ofTurn.conversations())
+                    .append(" | ").append(percent(ofTurn.sourceRecall()))
+                    .append(" | ").append(percent(ofTurn.termCoverage()))
+                    .append(" | ").append(seconds(ofTurn.averageSeconds()))
+                    .append(" |\n");
+        }
+
+        return rows.toString();
+    }
+
+    private String unexpectedAbstentions() {
+        EvalSummary answerable = summary.matchingTurns(turn -> !turn.flags().expectsAbstention());
+
+        return "Abstenções indevidas: " + answerable.unexpectedAbstentions() + " de " + answerable.answers().size()
                 + " respostas a perguntas que têm resposta na base\n\n";
     }
 
@@ -145,7 +190,7 @@ public class EvalReport {
         StringBuilder section = new StringBuilder("## Por " + title.toLowerCase(Locale.ROOT) + "\n\n| " + title + " | Perguntas | Aprovação | Fontes | Termos |\n|---|---|---|---|---|\n");
 
         groups.forEach((group, ofGroup) -> section.append("| ").append(group)
-                .append(" | ").append(ofGroup.questionIds().size())
+                .append(" | ").append(ofGroup.caseIds().size())
                 .append(" | ").append(percent(ofGroup.passRate()))
                 .append(" | ").append(percent(ofGroup.sourceRecall()))
                 .append(" | ").append(percent(ofGroup.termCoverage()))
@@ -154,31 +199,30 @@ public class EvalReport {
         return section.append("\n").toString();
     }
 
-    private String byQuestion() {
-        StringBuilder section = new StringBuilder("## Perguntas\n\n| Id | Categoria | Intenção | Aprovadas | Fontes | Termos | Tempo médio |\n|---|---|---|---|---|---|---|\n");
+    private String byCase() {
+        StringBuilder section = new StringBuilder("## Perguntas\n\n| Id | Categoria | Turnos | Aprovadas | Fontes | Termos | Tempo médio |\n|---|---|---|---|---|---|---|\n");
 
-        for (String id : summary.questionIds()) {
-            EvalSummary ofQuestion = summary.ofQuestion(id);
-            EvalCase evalCase = ofQuestion.results().get(0).evalCase();
+        for (EvalCase evalCase : summary.cases()) {
+            EvalSummary ofCase = summary.ofCase(evalCase.id());
 
-            section.append("| ").append(id)
+            section.append("| ").append(evalCase.id())
                     .append(" | ").append(evalCase.category())
-                    .append(" | ").append(evalCase.intent())
-                    .append(" | ").append(ofQuestion.passedAnswers()).append("/").append(ofQuestion.answers())
-                    .append(" | ").append(percent(ofQuestion.sourceRecall()))
-                    .append(" | ").append(percent(ofQuestion.termCoverage()))
-                    .append(" | ").append(seconds(ofQuestion.averageSeconds()))
+                    .append(" | ").append(evalCase.turns().size())
+                    .append(" | ").append(ofCase.passedConversations()).append("/").append(ofCase.conversations())
+                    .append(" | ").append(percent(ofCase.sourceRecall()))
+                    .append(" | ").append(percent(ofCase.termCoverage()))
+                    .append(" | ").append(seconds(ofCase.averageSeconds()))
                     .append(" |\n");
         }
 
         return section.append("\n").toString();
     }
 
-    private String details(EvalSummary ofQuestion) {
-        EvalCase evalCase = ofQuestion.results().get(0).evalCase();
-        StringBuilder section = new StringBuilder("## " + evalCase.id() + "\n\n**Pergunta:** " + evalCase.question() + "\n\n");
+    private String details(EvalSummary ofCase) {
+        EvalCase evalCase = ofCase.results().get(0).evalCase();
+        StringBuilder section = new StringBuilder("## " + evalCase.id() + "\n\n");
 
-        for (EvalResult result : ofQuestion.results()) {
+        for (EvalResult result : ofCase.results()) {
             section.append(repetition(result));
         }
 
@@ -186,12 +230,27 @@ public class EvalReport {
     }
 
     private String repetition(EvalResult result) {
-        return "### Rodada " + result.repetition() + " — " + (result.passed() ? "aprovada" : "**reprovada**") + "\n\n"
-                + "**Fontes faltando:** " + listOrDash(result.missingSources()) + "\n\n"
-                + "**Termos faltando:** " + listOrDash(result.missingTerms()) + "\n\n"
-                + "**Termos proibidos encontrados:** " + listOrDash(result.forbiddenFound()) + "\n\n"
-                + "**Trechos recuperados:** " + listOrDash(result.retrievedSources()) + "\n\n"
-                + "**Resposta:**\n\n" + quote(result.answer()) + "\n\n";
+        StringBuilder section = new StringBuilder("### Rodada " + result.repetition() + " — " + verdict(result.passed()) + "\n\n");
+
+        for (int index = 0; index < result.answers().size(); index++) {
+            section.append(turn(index + 1, result.answers().get(index)));
+        }
+
+        return section.toString();
+    }
+
+    private String turn(int position, EvalAnswer answer) {
+        return "#### Turno " + position + " — " + verdict(answer.passed()) + "\n\n"
+                + "**Pergunta:** " + answer.turn().question() + "\n\n"
+                + "**Fontes faltando:** " + listOrDash(answer.missingSources()) + "\n\n"
+                + "**Termos faltando:** " + listOrDash(answer.missingTerms()) + "\n\n"
+                + "**Termos proibidos encontrados:** " + listOrDash(answer.forbiddenFound()) + "\n\n"
+                + "**Trechos recuperados:** " + listOrDash(answer.retrievedSources()) + "\n\n"
+                + "**Resposta:**\n\n" + quote(answer.answer()) + "\n\n";
+    }
+
+    private String verdict(boolean passed) {
+        return passed ? "aprovada" : "**reprovada**";
     }
 
     private String listOrDash(List<String> items) {

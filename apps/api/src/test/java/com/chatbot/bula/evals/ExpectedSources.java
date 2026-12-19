@@ -5,6 +5,7 @@ import com.chatbot.bula.rag.LegalReferences;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 
+import java.util.Arrays;
 import java.util.List;
 
 @RequiredArgsConstructor
@@ -15,8 +16,13 @@ public class ExpectedSources {
 
     public List<String> missingIn(List<Document> passages, List<String> expectedSources) {
         return expectedSources.stream()
-                .filter(source -> passages.stream().noneMatch(passage -> covers(passage, source)))
+                .filter(source -> !isRetrieved(passages, source))
                 .toList();
+    }
+
+    private boolean isRetrieved(List<Document> passages, String source) {
+        return Arrays.stream(source.split("\\|"))
+                .anyMatch(alternative -> passages.stream().anyMatch(passage -> covers(passage, alternative)));
     }
 
     private boolean covers(Document passage, String source) {
