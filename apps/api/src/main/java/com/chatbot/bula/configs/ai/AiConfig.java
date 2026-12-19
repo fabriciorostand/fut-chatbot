@@ -10,8 +10,8 @@ import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
+import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
-import org.springframework.ai.ollama.api.OllamaChatOptions;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
 import org.springframework.ai.rag.preretrieval.query.transformation.CompressionQueryTransformer;
@@ -22,25 +22,25 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 
 @Configuration
-@EnableConfigurationProperties(RetrievalProperties.class)
+@EnableConfigurationProperties({RetrievalProperties.class, TokenLimitProperties.class})
 public class AiConfig {
 
-    @Value("classpath:prompts/system-prompt.st")
+    @Value("classpath:ai/prompts/system-prompt.st")
     private Resource systemPrompt;
 
-    @Value("classpath:prompts/title-prompt.st")
+    @Value("classpath:ai/prompts/title-prompt.st")
     private Resource titlePrompt;
 
-    @Value("classpath:prompts/query-rewriter.st")
+    @Value("classpath:ai/prompts/query-rewriter.st")
     private Resource queryRewriterPrompt;
 
     @Value("${rag.query-expansion-prompt}")
     private Resource queryExpansionPrompt;
 
-    @Value("classpath:prompts/reference-extraction.st")
+    @Value("classpath:ai/prompts/reference-extraction.st")
     private Resource referenceExtractionPrompt;
 
-    @Value("classpath:prompts/rag-answer.st")
+    @Value("classpath:ai/prompts/rag-answer.st")
     private Resource ragAnswerPrompt;
 
     @Bean
@@ -92,12 +92,10 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient transformerChatClient(ChatClient.Builder builder) {
+    public ChatClient transformerChatClient(ChatClient.Builder builder, TokenLimitProperties tokenLimits) {
         return builder
-                .defaultOptions(OllamaChatOptions.builder()
-                        .temperature(0.0)
-                        .seed(42)
-                        .numPredict(160))
+                .defaultOptions(ChatOptions.builder()
+                        .maxTokens(tokenLimits.queryTransformation()))
                 .build();
     }
 
@@ -118,12 +116,10 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient referenceChatClient(ChatClient transformerChatClient) {
+    public ChatClient referenceChatClient(ChatClient transformerChatClient, TokenLimitProperties tokenLimits) {
         return transformerChatClient.mutate()
-                .defaultOptions(OllamaChatOptions.builder()
-                        .temperature(0.0)
-                        .seed(42)
-                        .numPredict(400))
+                .defaultOptions(ChatOptions.builder()
+                        .maxTokens(tokenLimits.referenceExtraction()))
                 .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.EXTRACT_REFERENCES))
                 .build();
     }
