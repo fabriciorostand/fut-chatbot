@@ -40,15 +40,17 @@ class RagEval {
             .build();
     private final EvalDatabase database = new EvalDatabase(POSTGRES);
     private final Langfuse langfuse;
+    private final EvalDataset dataset;
 
     RagEval() throws IOException {
         this.langfuse = new Langfuse();
+        this.dataset = new EvalDataset(new KnowledgeBase());
     }
 
     @Test
     void evaluate() throws Exception {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/matrix.json"), new TypeReference<>() {});
-        List<EvalCase> cases = read("evals/datasets/questions.json", new TypeReference<>() {});
+        List<EvalCase> cases = dataset.cases();
         List<EvalConfig> configs = matrix.configs();
         String datasetId = langfuse.publishDataset(cases);
 
@@ -83,7 +85,7 @@ class RagEval {
         try (ConfigurableApplicationContext context = start(config)) {
             database.loadVectorStore(context);
 
-            EvalRunner runner = new EvalRunner(context, langfuse);
+            EvalRunner runner = new EvalRunner(context, langfuse, dataset.valueUpdates());
             runner.warmUp(cases.get(0));
 
             Instant start = Instant.now();

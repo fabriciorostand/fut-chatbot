@@ -16,6 +16,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 public class Langfuse {
 
@@ -64,7 +65,7 @@ public class Langfuse {
         send(List.of(
                 Score.ofItem(span, "aprovada", result.passed() ? 1 : 0, "BOOLEAN", comment(result, this::rejection)),
                 Score.ofItem(span, "fontes", result.sourceRecall(), "NUMERIC", comment(result, answer -> missing(answer.missingSources()))),
-                Score.ofItem(span, "termos", result.termCoverage(), "NUMERIC", comment(result, answer -> missing(answer.missingTerms())))
+                Score.ofItem(span, "termos", result.termCoverage(), "NUMERIC", comment(result, answer -> missing(missingTerms(answer))))
         ));
     }
 
@@ -115,25 +116,16 @@ public class Langfuse {
     }
 
     private String rejection(EvalAnswer answer) {
-        List<String> reasons = new ArrayList<>();
-
-        if (!answer.forbiddenFound().isEmpty()) {
-            reasons.add("Termos proibidos: " + String.join(", ", answer.forbiddenFound()));
-        }
-
-        if (answer.missesRevocationWarning()) {
-            reasons.add("Não avisou que a norma foi revogada");
-        }
-
-        if (answer.missesAbstention()) {
-            reasons.add("Não avisou que a informação não está na base");
-        }
-
-        if (reasons.isEmpty()) {
+        if (answer.passed()) {
             return null;
         }
 
-        return String.join(" | ", reasons);
+        return "Falha de " + answer.failureCause().getLabel() + ": " + String.join(" | ", answer.rejections());
+    }
+
+    private List<String> missingTerms(EvalAnswer answer) {
+        return Stream.concat(answer.missingEssentialTerms().stream(), answer.missingComplementaryTerms().stream())
+                .toList();
     }
 
     private String missing(List<String> items) {

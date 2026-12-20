@@ -35,9 +35,9 @@ public class EvalRanking {
 
         ranking.append("| # | Configuração | Aprovação | Sempre aprovadas | ");
         intents.forEach(intent -> ranking.append(intent).append(" | "));
-        ranking.append("revogada | abstenção | coloquial | multi-turno | Fontes | Termos | Tempo médio | Duração |\n|---|---|---|---|");
+        ranking.append("revogada | abstenção | coloquial | multi-turno | Falhas de busca | Falhas de geração | Fontes | Termos | Tempo médio | Duração |\n|---|---|---|---|");
         intents.forEach(intent -> ranking.append("---|"));
-        ranking.append("---|---|---|---|---|---|---|---|\n");
+        ranking.append("---|---|---|---|---|---|---|---|---|---|\n");
 
         for (int position = 0; position < reports.size(); position++) {
             ranking.append(row(position + 1, reports.get(position), intents));
@@ -62,6 +62,8 @@ public class EvalRanking {
                 .append(" | ").append(percent(summary.matchingTurns(turn -> turn.flags().expectsAbstention()).passRate()))
                 .append(" | ").append(percent(summary.matchingTurns(turn -> turn.flags().isColloquial()).passRate()))
                 .append(" | ").append(percent(summary.matching(EvalCase::isMultiTurn).passRate()))
+                .append(" | ").append(summary.failuresBy(FailureCause.RETRIEVAL))
+                .append(" | ").append(summary.failuresBy(FailureCause.GENERATION))
                 .append(" | ").append(percent(summary.sourceRecall()))
                 .append(" | ").append(percent(summary.termCoverage()))
                 .append(" | ").append(String.format(Locale.ROOT, "%.1fs", summary.averageSeconds()))

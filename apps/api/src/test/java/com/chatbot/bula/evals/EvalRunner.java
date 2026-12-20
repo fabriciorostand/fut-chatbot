@@ -46,9 +46,10 @@ public class EvalRunner {
     private final Langfuse langfuse;
     private final ChatRequests chatRequests = new ChatRequests();
     private final ExpectedSources expectedSources;
+    private final ValueUpdates valueUpdates;
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
-    public EvalRunner(ApplicationContext context, Langfuse langfuse) {
+    public EvalRunner(ApplicationContext context, Langfuse langfuse, ValueUpdates valueUpdates) {
         OpenTelemetry openTelemetry = context.getBean(OpenTelemetry.class);
         int port = context.getEnvironment().getRequiredProperty("local.server.port", Integer.class);
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory();
@@ -61,6 +62,7 @@ public class EvalRunner {
         this.propagator = openTelemetry.getPropagators().getTextMapPropagator();
         this.tracer = openTelemetry.getTracer("evals");
         this.langfuse = langfuse;
+        this.valueUpdates = valueUpdates;
         this.expectedSources = new ExpectedSources(context.getBean(LegalReferences.class), context.getBean(CitationParser.class));
 
         context.getBean(ObservationRegistry.class)
@@ -137,9 +139,15 @@ public class EvalRunner {
                 .sources();
 
         List<Document> passages = chatRequests.passagesOf(chatId);
-        List<String> missingSources = expectedSources.missingIn(passages, turn.expectedSources());
+        List<String> missingSources = expectedSources.missingIn(passages, turn.expectedProvisions());
 
-        return new EvalAnswer(turn, sources, missingSources, answer, elapsed);
+        List<OutdatedValue> outdatedValues = valueUpdates.outdatedIn(answer, passages);
+
+        String context = passages.stream()
+                .map(Document::getText)
+                .collect(Collectors.joining("\n"));
+
+        return new EvalAnswer(turn, sources, missingSources, outdatedValues, context, answer, elapsed);
     }
 
     private List<MessageResponse> messagesOf(String stream) {

@@ -33,9 +33,15 @@ public class EvalSummary {
                 .toList();
     }
 
-    public long unexpectedAbstentions() {
+    public long unexpectedRefusals() {
         return answers().stream()
-                .filter(EvalAnswer::abstainedUnexpectedly)
+                .filter(EvalAnswer::refusedUnexpectedly)
+                .count();
+    }
+
+    public long failuresBy(FailureCause cause) {
+        return answers().stream()
+                .filter(answer -> answer.failedBy(cause))
                 .count();
     }
 

@@ -16,9 +16,9 @@ public class EvalDatabase {
 
     public static final DockerImageName PGVECTOR = DockerImageName.parse("pgvector/pgvector:pg17")
             .asCompatibleSubstituteFor("postgres");
-    private static final String VECTOR_STORE = "db/seed/vector-store.tsv.gz";
+    public static final String VECTOR_STORE = "db/seed/vector-store.tsv.gz";
     private static final String COPY_VECTOR_STORE = "COPY vector_store (id, content, metadata, embedding) FROM STDIN";
-    private static final String PROVISIONS = "db/seed/vector-store-provisions.tsv.gz";
+    public static final String PROVISIONS = "db/seed/vector-store-provisions.tsv.gz";
     private static final String COPY_PROVISIONS = "COPY vector_store_provisions (id, vector_store_id, content, metadata, embedding) FROM STDIN";
 
     private final PostgreSQLContainer postgres;

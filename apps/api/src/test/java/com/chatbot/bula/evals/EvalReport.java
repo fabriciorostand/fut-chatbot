@@ -64,6 +64,7 @@ public class EvalReport {
         report.append(byCategory());
         report.append(byIntent());
         report.append(byFlag());
+        report.append(failures());
         report.append(byVariant());
         report.append(byTurn());
         report.append(byCase());
@@ -112,7 +113,7 @@ public class EvalReport {
         flags.put("coloquial", summary.matchingTurns(turn -> turn.flags().isColloquial()));
         flags.put("multi-turno", summary.matching(EvalCase::isMultiTurn));
 
-        return table("Flag", flags) + unexpectedAbstentions();
+        return table("Flag", flags) + unexpectedRefusals();
     }
 
     private String byVariant() {
@@ -179,10 +180,42 @@ public class EvalReport {
         return rows.toString();
     }
 
-    private String unexpectedAbstentions() {
+    private String failures() {
+        if (summary.passedConversations() == summary.conversations()) {
+            return "";
+        }
+
+        StringBuilder section = new StringBuilder("## Reprovações\n\n"
+                + "Falhas de busca: " + summary.failuresBy(FailureCause.RETRIEVAL)
+                + " | Falhas de geração: " + summary.failuresBy(FailureCause.GENERATION) + "\n\n"
+                + "| Id | Rodada | Pergunta | Causa | Motivo |\n|---|---|---|---|---|\n");
+
+        for (EvalResult result : summary.results()) {
+            result.answers()
+                    .stream()
+                    .filter(answer -> !answer.passed())
+                    .forEach(answer -> section.append(failure(result, answer)));
+        }
+
+        return section.append("\n").toString();
+    }
+
+    private String failure(EvalResult result, EvalAnswer answer) {
+        String reasons = String.join("; ", answer.rejections())
+                .replace("|", " ou ");
+
+        return "| " + result.evalCase().id()
+                + " | " + result.repetition()
+                + " | " + answer.turn().question()
+                + " | " + answer.failureCause().getLabel()
+                + " | " + reasons
+                + " |\n";
+    }
+
+    private String unexpectedRefusals() {
         EvalSummary answerable = summary.matchingTurns(turn -> !turn.flags().expectsAbstention());
 
-        return "Abstenções indevidas: " + answerable.unexpectedAbstentions() + " de " + answerable.answers().size()
+        return "Recusas indevidas: " + answerable.unexpectedRefusals() + " de " + answerable.answers().size()
                 + " respostas a perguntas que têm resposta na base\n\n";
     }
 
@@ -240,13 +273,22 @@ public class EvalReport {
     }
 
     private String turn(int position, EvalAnswer answer) {
-        return "#### Turno " + position + " — " + verdict(answer.passed()) + "\n\n"
+        return "#### Turno " + position + " — " + verdict(answer) + "\n\n"
                 + "**Pergunta:** " + answer.turn().question() + "\n\n"
                 + "**Fontes faltando:** " + listOrDash(answer.missingSources()) + "\n\n"
-                + "**Termos faltando:** " + listOrDash(answer.missingTerms()) + "\n\n"
+                + "**Termos essenciais faltando:** " + listOrDash(answer.missingEssentialTerms()) + "\n\n"
+                + "**Termos complementares faltando:** " + listOrDash(answer.missingComplementaryTerms()) + "\n\n"
                 + "**Termos proibidos encontrados:** " + listOrDash(answer.forbiddenFound()) + "\n\n"
                 + "**Trechos recuperados:** " + listOrDash(answer.retrievedSources()) + "\n\n"
                 + "**Resposta:**\n\n" + quote(answer.answer()) + "\n\n";
+    }
+
+    private String verdict(EvalAnswer answer) {
+        if (answer.passed()) {
+            return "aprovada";
+        }
+
+        return "**reprovada** (falha de " + answer.failureCause().getLabel() + ")";
     }
 
     private String verdict(boolean passed) {

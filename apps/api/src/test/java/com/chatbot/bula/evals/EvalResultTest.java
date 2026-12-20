@@ -43,13 +43,13 @@ class EvalResultTest {
     }
 
     private EvalAnswer answer(EvalTurn turn, String text) {
-        return new EvalAnswer(turn, List.of(), List.of(), text, Duration.ofSeconds(1));
+        return new EvalAnswer(turn, List.of(), List.of(), List.of(), "", text, Duration.ofSeconds(1));
     }
 
     private EvalTurn turn(String question, String intent, String expectedTerm) {
         EvalTurn.Flags flags = new EvalTurn.Flags(false, false, false, false);
 
-        return new EvalTurn(question, intent, flags, List.of(), List.of(expectedTerm), List.of());
+        return new EvalTurn(question, intent, flags, List.of(), List.of(expectedTerm), List.of(), List.of());
     }
 
 }
