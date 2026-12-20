@@ -1,0 +1,23 @@
+name: fut-evals
+
+services:
+  ollama:
+    image: ollama/ollama:latest
+    ports:
+      - "11435:11434"
+    environment:
+      LLAMA_ARG_CACHE_RAM: 0
+    volumes:
+      - ollama.models:/root/.ollama
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  ollama.models:
+    name: fut_ollama.models
+    external: true

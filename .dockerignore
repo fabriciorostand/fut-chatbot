@@ -44,5 +44,6 @@ docker/Dockerfile
 .dockerignore
 docker/docker-compose.yaml
 docker/docker-compose.yml
+docker/docker-compose.evals.yaml
 
 *.md
