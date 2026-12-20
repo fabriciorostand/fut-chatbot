@@ -44,6 +44,8 @@ services:
     restart: always
     ports:
       - "11434:11434"
+    environment:
+      LLAMA_ARG_CACHE_RAM: 0
     volumes:
       - ollama.models:/root/.ollama
     deploy:
