@@ -10,12 +10,15 @@ import org.mapstruct.Named;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring")
+@Mapper(componentModel = "spring", uses = BiddingMapper.class)
 public interface UploadedFileMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "uploadedAt", ignore = true)
     @Mapping(target = "pages", ignore = true)
+    @Mapping(target = "type", ignore = true)
+    @Mapping(target = "termsStartPage", ignore = true)
+    @Mapping(target = "bidding", ignore = true)
     UploadedFileEntity toEntity(String name, String contentHash);
 
     @Mapping(target = "id", ignore = true)

@@ -1,7 +1,10 @@
 package com.chatbot.bula.controllers;
 
+import com.chatbot.bula.domains.bidding.dtos.BiddingResponse;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileService;
+import com.chatbot.bula.domains.uploadedfile.UploadedFileType;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
+import com.chatbot.bula.exceptions.FileIdentificationException;
 import com.chatbot.bula.exceptions.GlobalHandler;
 import com.chatbot.bula.exceptions.InvalidPdfException;
 import com.chatbot.bula.exceptions.PdfWithoutTextException;
@@ -34,12 +37,27 @@ class UploadedFileControllerTest {
     @Test
     void returnsUploadedFile() throws Exception {
         when(uploadedFileService.upload(eq("edital.pdf"), any()))
-                .thenReturn(new UploadedFileResponse(UUID.randomUUID(), "edital.pdf", 3, List.of(2)));
+                .thenReturn(new UploadedFileResponse(
+                        UUID.randomUUID(), "edital.pdf", 3, List.of(2), UploadedFileType.NOTICE,
+                        new BiddingResponse(UUID.randomUUID(), "Prefeitura de Linhares", "5", 2026)
+                ));
 
         mockMvc.perform(multipart("/api/files").file(file))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.pageCount").value(3))
-                .andExpect(jsonPath("$.emptyPages[0]").value(2));
+                .andExpect(jsonPath("$.emptyPages[0]").value(2))
+                .andExpect(jsonPath("$.type").value("NOTICE"))
+                .andExpect(jsonPath("$.bidding.agencyName").value("Prefeitura de Linhares"))
+                .andExpect(jsonPath("$.bidding.number").value("5"))
+                .andExpect(jsonPath("$.bidding.year").value(2026));
+    }
+
+    @Test
+    void reportsIdentificationFailure() throws Exception {
+        when(uploadedFileService.upload(any(), any())).thenThrow(new FileIdentificationException("falhou", null));
+
+        mockMvc.perform(multipart("/api/files").file(file))
+                .andExpect(status().isBadGateway());
     }
 
     @Test

@@ -23,6 +23,13 @@ public class GlobalHandler {
                 .build();
     }
 
+    @ExceptionHandler(FileIdentificationException.class)
+    public ResponseEntity<Void> handleFileIdentification() {
+        return ResponseEntity
+                .status(HttpStatus.BAD_GATEWAY)
+                .build();
+    }
+
     @ExceptionHandler(InvalidPdfException.class)
     public ResponseEntity<Void> handleInvalidPdf() {
         return ResponseEntity

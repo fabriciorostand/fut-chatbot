@@ -1,5 +1,6 @@
 package com.chatbot.bula.domains.uploadedfile;
 
+import com.chatbot.bula.domains.bidding.BiddingEntity;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -33,6 +34,17 @@ public class UploadedFileEntity {
     @CreationTimestamp
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private Instant uploadedAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "type", length = 30)
+    private UploadedFileType type;
+
+    @Column(name = "terms_start_page")
+    private Integer termsStartPage;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "bidding_id")
+    private BiddingEntity bidding;
 
     @OneToMany(mappedBy = "uploadedFile", cascade = CascadeType.PERSIST)
     @OrderBy("pageNumber")

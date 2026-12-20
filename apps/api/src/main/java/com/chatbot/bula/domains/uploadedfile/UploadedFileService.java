@@ -1,7 +1,10 @@
 package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
+import com.chatbot.bula.domains.bidding.BiddingService;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
+import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
+import com.chatbot.bula.domains.uploadedfile.identification.IdentifiedFile;
 import com.chatbot.bula.mappers.UploadedFileMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -21,6 +24,8 @@ public class UploadedFileService {
     private final UploadedFileRepository uploadedFileRepository;
     private final UploadedFileMapper uploadedFileMapper;
     private final PdfReader pdfReader;
+    private final FileIdentifier fileIdentifier;
+    private final BiddingService biddingService;
     private final FileExcerptProperties fileExcerpt;
 
     @Transactional
@@ -28,9 +33,13 @@ public class UploadedFileService {
         String contentHash = DigestUtils.sha256Hex(content);
 
         UploadedFileEntity uploadedFile = uploadedFileRepository.findByContentHash(contentHash)
-                .orElseGet(() -> save(name, contentHash, content));
+                .orElseGet(() -> read(name, contentHash, content));
 
-        return uploadedFileMapper.toResponse(uploadedFile);
+        if (uploadedFile.getType() == null) {
+            identify(uploadedFile);
+        }
+
+        return uploadedFileMapper.toResponse(uploadedFileRepository.save(uploadedFile));
     }
 
     public List<UploadedFileEntity> findAllById(Set<UUID> ids) {
@@ -62,7 +71,7 @@ public class UploadedFileService {
         return "Arquivo: " + uploadedFile.getName() + "\n" + text.substring(0, Math.min(text.length(), characters));
     }
 
-    private UploadedFileEntity save(String name, String contentHash, byte[] content) {
+    private UploadedFileEntity read(String name, String contentHash, byte[] content) {
         List<PdfPage> pages = pdfReader.read(content);
         UploadedFileEntity uploadedFile = uploadedFileMapper.toEntity(name, contentHash);
 
@@ -70,7 +79,25 @@ public class UploadedFileService {
                 .map(page -> uploadedFileMapper.toPageEntity(uploadedFile, page))
                 .forEach(uploadedFile.getPages()::add);
 
-        return uploadedFileRepository.save(uploadedFile);
+        return uploadedFile;
+    }
+
+    private void identify(UploadedFileEntity uploadedFile) {
+        List<String> pages = uploadedFile.getPages()
+                .stream()
+                .map(UploadedFilePageEntity::getContent)
+                .toList();
+
+        fileIdentifier.identify(pages)
+                .ifPresent(identified -> classify(uploadedFile, identified));
+    }
+
+    private void classify(UploadedFileEntity uploadedFile, IdentifiedFile identified) {
+        uploadedFile.setType(identified.type());
+        uploadedFile.setTermsStartPage(identified.termsStartPage());
+
+        biddingService.register(identified.bidding(), identified.type().hasNotice())
+                .ifPresent(uploadedFile::setBidding);
     }
 
 }

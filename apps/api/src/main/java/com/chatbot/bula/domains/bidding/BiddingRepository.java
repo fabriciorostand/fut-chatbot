@@ -1,0 +1,25 @@
+package com.chatbot.bula.domains.bidding;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.List;
+import java.util.UUID;
+
+public interface BiddingRepository extends JpaRepository<BiddingEntity, UUID> {
+
+    @Modifying
+    @Query(value = "LOCK TABLE biddings IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)
+    void waitForOtherRegistrations();
+
+    @Query("""
+            SELECT b
+            FROM BiddingEntity b
+            WHERE (b.number = :number AND b.year = :year)
+               OR b.processNumber = :processNumber
+            ORDER BY b.createdAt
+            """)
+    List<BiddingEntity> findByNumberOrProcess(String number, Integer year, String processNumber);
+
+}

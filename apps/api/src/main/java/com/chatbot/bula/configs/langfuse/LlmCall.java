@@ -12,7 +12,8 @@ public enum LlmCall {
     EXTRACT_REFERENCES("extrair-referencias"),
     ANSWER_QUESTION("gerar-resposta"),
     ANSWER_FILES("responder-arquivos"),
-    GENERATE_TITLE("gerar-titulo");
+    GENERATE_TITLE("gerar-titulo"),
+    IDENTIFY_FILE("identificar-arquivo");
 
     public static final String PARAM = "llm.call";
 

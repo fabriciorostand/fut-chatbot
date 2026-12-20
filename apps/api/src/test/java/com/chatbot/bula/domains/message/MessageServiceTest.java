@@ -1,6 +1,7 @@
 package com.chatbot.bula.domains.message;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
+import com.chatbot.bula.domains.bidding.BiddingService;
 import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
@@ -12,7 +13,9 @@ import com.chatbot.bula.domains.message.dtos.MessageResponse;
 import com.chatbot.bula.domains.uploadedfile.PdfReader;
 import com.chatbot.bula.domains.uploadedfile.TestPdf;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileService;
+import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
 import com.chatbot.bula.evals.EvalDatabase;
+import com.chatbot.bula.mappers.BiddingMapperImpl;
 import com.chatbot.bula.mappers.ChatMapperImpl;
 import com.chatbot.bula.mappers.MessageMapperImpl;
 import com.chatbot.bula.mappers.UploadedFileMapperImpl;
@@ -65,7 +68,7 @@ import static org.mockito.Mockito.when;
 @Import({
         MessageService.class, MessageMapperImpl.class,
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
-        UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class,
+        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class,
         LegalReferences.class, CitationParser.class
 })
 class MessageServiceTest {
@@ -96,6 +99,12 @@ class MessageServiceTest {
 
     @MockitoBean(name = "titleChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient titleChatClient;
+
+    @MockitoBean
+    private FileIdentifier fileIdentifier;
+
+    @MockitoBean
+    private BiddingService biddingService;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
