@@ -1,13 +1,17 @@
 package com.chatbot.bula.domains.message;
 
 import com.chatbot.bula.domains.chat.ChatEntity;
+import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -35,5 +39,15 @@ public class MessageEntity {
 
     @Column(name = "sent_at")
     private Instant sentAt;
+
+    @ManyToMany
+    @JoinTable(
+            name = "message_files",
+            joinColumns = @JoinColumn(name = "message_id"),
+            inverseJoinColumns = @JoinColumn(name = "uploaded_file_id")
+    )
+    @OrderBy("name")
+    @BatchSize(size = 100)
+    private List<UploadedFileEntity> files = new ArrayList<>();
 
 }

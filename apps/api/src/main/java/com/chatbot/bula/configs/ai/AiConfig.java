@@ -22,7 +22,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 
 @Configuration
-@EnableConfigurationProperties({RetrievalProperties.class, TokenLimitProperties.class})
+@EnableConfigurationProperties({RetrievalProperties.class, TokenLimitProperties.class, FileExcerptProperties.class})
 public class AiConfig {
 
     @Value("classpath:ai/prompts/system-prompt.st")
@@ -42,6 +42,12 @@ public class AiConfig {
 
     @Value("classpath:ai/prompts/rag-answer.st")
     private Resource ragAnswerPrompt;
+
+    @Value("classpath:ai/prompts/file-answer.st")
+    private Resource fileAnswerPrompt;
+
+    @Value("classpath:ai/prompts/file-message.st")
+    private Resource fileMessagePrompt;
 
     @Bean
     public ChatMemory chatMemory(JdbcChatMemoryRepository repository) {
@@ -80,6 +86,17 @@ public class AiConfig {
                                 MessageChatMemoryAdvisor.builder(chatMemory).build(),
                                 ragAdvisor
                         ))
+                .build();
+    }
+
+    @Bean
+    public ChatClient fileChatClient(ChatClient.Builder builder, ChatMemory chatMemory) {
+        return builder
+                .defaultSystem(fileAnswerPrompt)
+                .defaultUser(fileMessagePrompt)
+                .defaultAdvisors(advisors -> advisors
+                        .param(LlmCall.PARAM, LlmCall.ANSWER_FILES)
+                        .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build()))
                 .build();
     }
 

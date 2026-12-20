@@ -25,6 +25,19 @@ export interface MessageHistoryResponse {
   sender: 'USER' | 'ASSISTANT'
   content: string
   sentAt: string
+  files?: MessageFileResponse[]
+}
+
+export interface MessageFileResponse {
+  id: string
+  name: string
+}
+
+export interface UploadedFileResponse {
+  id: string
+  name: string
+  pageCount: number
+  emptyPages: number[]
 }
 
 interface PageResponse<T> {
@@ -56,6 +69,50 @@ async function handleResponse<T>(response: Response): Promise<T> {
     )
   }
   return (await response.json()) as T
+}
+
+/**
+ * Envia um PDF para a API. O backend extrai o texto das páginas e devolve
+ * o `id` do arquivo, que entra em `fileIds` na hora de enviar a mensagem.
+ */
+export async function uploadFile(
+  file: File,
+  signal?: AbortSignal,
+): Promise<UploadedFileResponse> {
+  const formData = new FormData()
+  formData.append('file', file)
+
+  let response: Response
+  try {
+    response = await fetch(`${API_BASE_URL}/api/files`, {
+      method: 'POST',
+      body: formData,
+      signal,
+    })
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'AbortError') {
+      throw error
+    }
+    throw new ApiError(
+      0,
+      'Não foi possível conectar ao servidor para enviar o arquivo.',
+    )
+  }
+
+  if (!response.ok) {
+    const messagesByStatus: Record<number, string> = {
+      413: 'O arquivo é maior que 20 MB.',
+      415: 'Este arquivo não é um PDF válido.',
+      422: 'Este PDF não tem texto selecionável.',
+    }
+    throw new ApiError(
+      response.status,
+      messagesByStatus[response.status] ??
+        `Não foi possível enviar o arquivo (erro ${response.status}).`,
+    )
+  }
+
+  return (await response.json()) as UploadedFileResponse
 }
 
 /** Lista todos os chats, do mais recente ao mais antigo. */
@@ -187,6 +244,7 @@ export async function sendMessageStream(
   message: string,
   onChunk: (chunk: MessageStreamChunk) => void,
   signal?: AbortSignal,
+  fileIds: string[] = [],
 ): Promise<MessageStreamChunk[]> {
   const response = await fetch(`${API_BASE_URL}/api/chats/${chatId}/messages`, {
     method: 'POST',
@@ -194,7 +252,7 @@ export async function sendMessageStream(
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, fileIds }),
     signal,
   })
 
@@ -212,6 +270,7 @@ export async function sendFirstMessageStream(
   onChunk: (chunk: MessageStreamChunk) => void,
   signal?: AbortSignal,
   onChatCreated?: (chatId: string) => void,
+  fileIds: string[] = [],
 ): Promise<MessageStreamChunk[]> {
   const response = await fetch(`${API_BASE_URL}/api/chats/first-message`, {
     method: 'POST',
@@ -219,7 +278,7 @@ export async function sendFirstMessageStream(
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
     },
-    body: JSON.stringify({ message }),
+    body: JSON.stringify({ message, fileIds }),
     signal,
   })
 

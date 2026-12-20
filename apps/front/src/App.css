@@ -1,4 +1,5 @@
 .chat-shell {
+  position: relative;
   height: 100dvh;
   display: flex;
   flex-direction: row;
@@ -74,7 +75,10 @@
 .icon-button:focus-visible,
 .new-chat-button:focus-visible,
 .chat-list-item:focus-visible,
-.chat-list-retry:focus-visible {
+.chat-list-retry:focus-visible,
+.attach-button:focus-visible,
+.attach-menu-item:focus-visible,
+.staged-file-action:focus-visible {
   outline: 2px solid #22d3ee;
   outline-offset: 2px;
 }
@@ -313,6 +317,37 @@
   overflow-wrap: anywhere;
 }
 
+.message-files {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.message-files--only {
+  margin-bottom: 0;
+}
+
+.message-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border: 1px solid rgba(103, 232, 249, 0.22);
+  border-radius: 8px;
+  background: rgba(103, 232, 249, 0.08);
+  color: #a5f3fc;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.message-file + .message-file {
+  margin-top: 6px;
+}
+
+.message-file span {
+  overflow-wrap: anywhere;
+}
+
 .message--assistant {
   justify-content: flex-start;
 }
@@ -528,7 +563,7 @@
 .composer-field {
   flex: 1;
   min-width: 0;
-  padding: 14px 16px;
+  padding: 12px;
   border: 1px solid rgba(34, 180, 210, 0.65);
   border-radius: 8px;
   background: #081826;
@@ -542,13 +577,21 @@
   box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
 }
 
+.composer-input-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
 .composer-field textarea {
+  flex: 1;
+  min-width: 0;
   display: block;
   width: 100%;
-  min-height: 72px;
+  min-height: 36px;
   max-height: 200px;
   margin: 0;
-  padding: 24px 0 0;
+  padding: 6px 2px;
   border: 0;
   outline: none;
   resize: none;
@@ -566,6 +609,249 @@
 
 .composer-field textarea:disabled {
   opacity: 0.6;
+}
+
+/* ---------- Anexos ---------- */
+
+.attach-notice {
+  margin: 0 0 10px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #fda4af;
+}
+
+.staged-files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.staged-file {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  padding: 7px 8px 7px 10px;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  border-radius: 10px;
+  background: #123043;
+  color: #dbe7f0;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.staged-file--error {
+  border-color: rgba(253, 164, 175, 0.45);
+}
+
+.staged-file svg {
+  flex: none;
+  color: #67e8f9;
+}
+
+.staged-file--error svg {
+  color: #fda4af;
+}
+
+.staged-file-name {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.staged-file-detail {
+  flex: none;
+  color: #8fa6ba;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.staged-file--error .staged-file-detail {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: #fda4af;
+}
+
+.staged-file-spinner {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 2px solid rgba(103, 232, 249, 0.25);
+  border-top-color: #67e8f9;
+  border-radius: 50%;
+  animation: staged-spin 0.7s linear infinite;
+}
+
+@keyframes staged-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.staged-file-action {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #9db8cc;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.staged-file-action:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.14);
+  color: #eaf5fb;
+}
+
+.staged-file-action:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.attach-wrap {
+  position: relative;
+  flex: none;
+}
+
+.attach-button {
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 50%;
+  background: rgba(56, 189, 248, 0.06);
+  color: #67e8f9;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.attach-button svg {
+  transition: transform 0.2s ease;
+}
+
+.attach-button:hover:not(:disabled) {
+  background: rgba(56, 189, 248, 0.16);
+  color: #a5f3fc;
+}
+
+.attach-button--open svg {
+  transform: rotate(45deg);
+}
+
+.attach-button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.attach-menu {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 10px);
+  z-index: 40;
+  min-width: 214px;
+  padding: 6px;
+  border: 1px solid rgba(45, 180, 210, 0.35);
+  border-radius: 12px;
+  background: #0a1f31;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+  animation: attach-menu-in 0.15s ease;
+}
+
+@keyframes attach-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.attach-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 9px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #dbe7f0;
+  font-family: var(--sans);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.attach-menu-item:hover {
+  background: rgba(56, 189, 248, 0.12);
+}
+
+.attach-menu-item svg {
+  flex: none;
+  color: #67e8f9;
+}
+
+.attach-menu-item-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.attach-menu-item-subtitle {
+  font-size: 12px;
+  color: #8fa6ba;
+}
+
+/* Área destacada enquanto um arquivo é arrastado sobre o chat */
+.drop-overlay {
+  position: absolute;
+  inset: 12px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 24px;
+  border: 2px dashed rgba(103, 232, 249, 0.75);
+  border-radius: 16px;
+  background: rgba(6, 20, 32, 0.82);
+  color: #a5f3fc;
+  text-align: center;
+  pointer-events: none;
+}
+
+.drop-overlay-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  color: #eaf5fb;
+}
+
+.drop-overlay-subtitle {
+  margin: 0;
+  font-size: 13px;
+  color: #8fa6ba;
 }
 
 .send-button {
@@ -678,9 +964,13 @@
   }
 
   .composer-field textarea {
-    min-height: 72px;
-    padding-top: 24px;
+    min-height: 36px;
+    padding: 6px 2px;
     font-size: 16px;
+  }
+
+  .staged-file-name {
+    max-width: 120px;
   }
 
   .send-button {
@@ -691,5 +981,16 @@
   .disclaimer,
   .composer-notice {
     font-size: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .staged-file-spinner,
+  .attach-menu {
+    animation: none;
+  }
+
+  .attach-button svg {
+    transition: none;
   }
 }
