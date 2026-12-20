@@ -23,4 +23,18 @@ public class GlobalHandler {
                 .build();
     }
 
+    @ExceptionHandler(InvalidPdfException.class)
+    public ResponseEntity<Void> handleInvalidPdf() {
+        return ResponseEntity
+                .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
+                .build();
+    }
+
+    @ExceptionHandler(PdfWithoutTextException.class)
+    public ResponseEntity<Void> handlePdfWithoutText() {
+        return ResponseEntity
+                .unprocessableContent()
+                .build();
+    }
+
 }
