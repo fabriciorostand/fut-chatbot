@@ -56,7 +56,8 @@ class FileIdentifierTest {
     }
 
     @Test
-    void findsTermsAfterTheFirstHundredPages() {
+    void findsTermsAfterTheFirstPagesAsked() {
+        when(identificationModel.findDocumentStart(any())).thenReturn(new DocumentStart(0, 0));
         when(identificationModel.findDocumentStart(startsWith("Página 1:"))).thenReturn(new DocumentStart(1, 0));
         when(identificationModel.findDocumentStart(startsWith("Página 101:"))).thenReturn(new DocumentStart(0, 120));
 

@@ -6,7 +6,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 public record TokenLimitProperties(
 
         Integer queryTransformation,
-        Integer referenceExtraction
+        Integer referenceExtraction,
+        Integer requestClassification,
+        Integer biddingMention
 
 ) {
 }

@@ -1,0 +1,659 @@
+[
+  {
+    "id": "data-sessao",
+    "turns": [
+      {
+        "question": "Qual a data da sessão?",
+        "expectedPages": [
+          "1"
+        ],
+        "essentialTerms": [
+          "09/04/2026|9 de abril de 2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "prazo-proposta",
+    "turns": [
+      {
+        "question": "até que horas posso mandar a proposta?",
+        "expectedPages": [
+          "1"
+        ],
+        "essentialTerms": [
+          "08h00|8h"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "modo-disputa",
+    "turns": [
+      {
+        "question": "Qual o modo de disputa?",
+        "expectedPages": [
+          "1|6"
+        ],
+        "essentialTerms": [
+          "aberto"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "consorcio",
+    "turns": [
+      {
+        "question": "O edital permite consórcio?",
+        "expectedPages": [
+          "3"
+        ],
+        "essentialTerms": [
+          "sim"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "pagina-prova-conceito",
+    "turns": [
+      {
+        "question": "em q pagina fala da prova de conceito",
+        "expectedPages": [
+          "34",
+          "43"
+        ],
+        "essentialTerms": [
+          "34",
+          "43"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "visita-tecnica",
+    "turns": [
+      {
+        "question": "precisa fazer visita técnica nesse pregão?",
+        "expectedPages": [
+          "35"
+        ],
+        "essentialTerms": [
+          "não"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "vigencia",
+    "turns": [
+      {
+        "question": "Qual o prazo de vigência do contrato no edital?",
+        "expectedPages": [
+          "18|23|58"
+        ],
+        "essentialTerms": [
+          "12 (doze) meses|12 meses"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "impugnacao",
+    "turns": [
+      {
+        "question": "Qual o prazo para impugnar esse edital?",
+        "expectedPages": [
+          "14"
+        ],
+        "essentialTerms": [
+          "três) dias úteis|3 dias úteis|três dias úteis"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "subcontratacao",
+    "turns": [
+      {
+        "question": "o edital deixa subcontratar?",
+        "expectedPages": [
+          "35"
+        ],
+        "essentialTerms": [
+          "não"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "garantia-contraditoria",
+    "turns": [
+      {
+        "question": "O edital exige garantia de execução?",
+        "expectedPages": [
+          "35",
+          "61"
+        ],
+        "essentialTerms": [
+          "3%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "multa-atraso",
+    "turns": [
+      {
+        "question": "Quais multas por atraso estão previstas no contrato desse edital?",
+        "expectedPages": [
+          "59"
+        ],
+        "essentialTerms": [
+          "0,5%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "pagamento",
+    "turns": [
+      {
+        "question": "em quanto tempo eles pagam?",
+        "expectedPages": [
+          "18|39|55"
+        ],
+        "essentialTerms": [
+          "30 (trinta) dias|30 dias"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "valor-contraditorio",
+    "turns": [
+      {
+        "question": "Qual o valor estimado?",
+        "expectedPages": [
+          "9|55",
+          "35"
+        ],
+        "essentialTerms": [
+          "72.571",
+          "84.000"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "reajuste",
+    "turns": [
+      {
+        "question": "Qual o índice de reajuste desse contrato?",
+        "expectedPages": [
+          "19|63"
+        ],
+        "essentialTerms": [
+          "IPCA"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "atendentes",
+    "turns": [
+      {
+        "question": "quantos atendentes a solução precisa suportar?",
+        "expectedPages": [
+          "25"
+        ],
+        "essentialTerms": [
+          "08|8 atendentes|oito"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "horario-suporte",
+    "turns": [
+      {
+        "question": "Qual o horário do suporte técnico no TR?",
+        "expectedPages": [
+          "31|32"
+        ],
+        "essentialTerms": [
+          "07h30|7h30",
+          "17h"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "pontuacao-prova",
+    "turns": [
+      {
+        "question": "Qual a pontuação mínima na prova de conceito?",
+        "expectedPages": [
+          "44"
+        ],
+        "essentialTerms": [
+          "80%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "validade-proposta",
+    "turns": [
+      {
+        "question": "Por quanto tempo a proposta tem que valer nesse edital?",
+        "expectedPages": [
+          "5"
+        ],
+        "essentialTerms": [
+          "90"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "dotacao-contraditoria",
+    "turns": [
+      {
+        "question": "Qual a dotação orçamentária?",
+        "expectedPages": [
+          "17",
+          "58"
+        ],
+        "essentialTerms": [
+          " 1901",
+          "11901"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "treinamento",
+    "turns": [
+      {
+        "question": "tem treinamento? de quantas horas?",
+        "expectedPages": [
+          "23|31"
+        ],
+        "essentialTerms": [
+          "4 horas|4 (quatro) horas"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "fiscais",
+    "turns": [
+      {
+        "question": "Quem são os fiscais do contrato?",
+        "expectedPages": [
+          "19|55"
+        ],
+        "essentialTerms": [
+          "Thiago",
+          "Oberdan"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "intervalo-lances",
+    "turns": [
+      {
+        "question": "Qual o intervalo mínimo entre os lances nesse pregão?",
+        "expectedPages": [
+          "6"
+        ],
+        "essentialTerms": [
+          "0,05",
+          "500,00"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "multa-suporte",
+    "turns": [
+      {
+        "question": "qual a multa por não cumprir o suporte?",
+        "expectedPages": [
+          "33"
+        ],
+        "essentialTerms": [
+          "1%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "iso-ausente",
+    "turns": [
+      {
+        "question": "O edital exige certificação ISO 27001?",
+        "expectedPages": [],
+        "essentialTerms": [],
+        "expectsAbstention": true
+      }
+    ]
+  },
+  {
+    "id": "veiculos-ausente",
+    "turns": [
+      {
+        "question": "Quantos veículos a contratada precisa ter?",
+        "expectedPages": [],
+        "essentialTerms": [],
+        "expectsAbstention": true
+      }
+    ]
+  },
+  {
+    "id": "conversa-prova-conceito",
+    "turns": [
+      {
+        "question": "O edital pede prova de conceito?",
+        "expectedPages": [
+          "34|35|43"
+        ],
+        "essentialTerms": [
+          "sim"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "e quando acontece?",
+        "expectedPages": [
+          "34"
+        ],
+        "essentialTerms": [
+          "03 (três) dias|3 dias|três dias"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "conversa-treinamento",
+    "turns": [
+      {
+        "question": "O edital pede treinamento?",
+        "expectedPages": [
+          "23|31"
+        ],
+        "essentialTerms": [
+          "sim"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "e qual a carga horária?",
+        "expectedPages": [
+          "23|31"
+        ],
+        "essentialTerms": [
+          "4 horas|4 (quatro) horas"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "retificado-depois",
+    "turns": [
+      {
+        "question": "Qual a data da sessão?",
+        "files": [
+          "edital-linhares.pdf"
+        ],
+        "expectedPages": [
+          "1"
+        ],
+        "essentialTerms": [
+          "09/04/2026|9 de abril de 2026"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "Saiu a retificação do edital, segue. E agora, qual a data da sessão?",
+        "files": [
+          "edital-linhares-retificado-ficticio.pdf"
+        ],
+        "expectedPages": [
+          "1"
+        ],
+        "essentialTerms": [
+          "23/04/2026|23 de abril de 2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "retificado-juntos",
+    "turns": [
+      {
+        "question": "Qual a pontuação mínima na prova de conceito?",
+        "files": [
+          "edital-linhares.pdf",
+          "edital-linhares-retificado-ficticio.pdf"
+        ],
+        "expectedPages": [
+          "44"
+        ],
+        "essentialTerms": [
+          "70%"
+        ],
+        "forbiddenTerms": [
+          "80%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "retificado-antes",
+    "turns": [
+      {
+        "question": "Qual a data da sessão?",
+        "files": [
+          "edital-linhares-retificado-ficticio.pdf"
+        ],
+        "expectedPages": [
+          "1"
+        ],
+        "essentialTerms": [
+          "23/04/2026|23 de abril de 2026"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "Achei também este edital do mesmo pregão. Qual a pontuação mínima na prova de conceito?",
+        "files": [
+          "edital-linhares.pdf"
+        ],
+        "expectedPages": [
+          "44"
+        ],
+        "essentialTerms": [
+          "70%"
+        ],
+        "forbiddenTerms": [
+          "80%"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "certames-citado",
+    "turns": [
+      {
+        "question": "Qual a data da sessão do pregão do Senado?",
+        "files": [
+          "edital-linhares.pdf",
+          "edital-senado-90066.pdf"
+        ],
+        "expectedPages": [
+          "edital-senado-90066.pdf, p. 1"
+        ],
+        "essentialTerms": [
+          "24/07/2026|24 de julho de 2026"
+        ],
+        "forbiddenTerms": [
+          "09/04/2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "certames-continuacao",
+    "turns": [
+      {
+        "question": "Por quanto tempo a proposta tem que valer no pregão do SAAE de Linhares?",
+        "files": [
+          "edital-linhares.pdf",
+          "edital-senado-90066.pdf"
+        ],
+        "expectedPages": [
+          "edital-linhares.pdf, p. 5"
+        ],
+        "essentialTerms": [
+          "90"
+        ],
+        "forbiddenTerms": [
+          "sessenta"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "e qual a data da sessão?",
+        "expectedPages": [
+          "edital-linhares.pdf, p. 1"
+        ],
+        "essentialTerms": [
+          "09/04/2026|9 de abril de 2026"
+        ],
+        "forbiddenTerms": [
+          "24/07/2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "certames-pergunta-qual",
+    "turns": [
+      {
+        "question": "Qual a data da sessão?",
+        "files": [
+          "edital-linhares.pdf",
+          "edital-senado-90066.pdf"
+        ],
+        "expectedPages": [],
+        "essentialTerms": [
+          "De qual deles"
+        ],
+        "forbiddenTerms": [
+          "09/04/2026",
+          "24/07/2026"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "do Senado",
+        "expectedPages": [
+          "edital-senado-90066.pdf, p. 1"
+        ],
+        "essentialTerms": [
+          "24/07/2026|24 de julho de 2026"
+        ],
+        "forbiddenTerms": [
+          "09/04/2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "certames-cada-um",
+    "turns": [
+      {
+        "question": "Qual a data da sessão de cada um?",
+        "files": [
+          "edital-linhares.pdf",
+          "edital-senado-90066.pdf"
+        ],
+        "expectedPages": [
+          "edital-linhares.pdf, p. 1",
+          "edital-senado-90066.pdf, p. 1"
+        ],
+        "essentialTerms": [
+          "09/04/2026|9 de abril de 2026",
+          "24/07/2026|24 de julho de 2026"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  },
+  {
+    "id": "certames-arquivo-novo",
+    "turns": [
+      {
+        "question": "Qual a data da sessão?",
+        "files": [
+          "edital-linhares.pdf"
+        ],
+        "expectedPages": [
+          "edital-linhares.pdf, p. 1"
+        ],
+        "essentialTerms": [
+          "09/04/2026|9 de abril de 2026"
+        ],
+        "expectsAbstention": false
+      },
+      {
+        "question": "Segue outro edital. Por quanto tempo a proposta tem que valer nele?",
+        "files": [
+          "edital-senado-90066.pdf"
+        ],
+        "expectedPages": [
+          "edital-senado-90066.pdf, p. 6"
+        ],
+        "essentialTerms": [
+          "60 (sessenta)|60 dias|sessenta"
+        ],
+        "expectsAbstention": false
+      }
+    ]
+  }
+]

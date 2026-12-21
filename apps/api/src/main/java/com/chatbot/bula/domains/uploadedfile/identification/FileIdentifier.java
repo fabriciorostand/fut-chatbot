@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class FileIdentifier {
 
-    private static final int PAGES_PER_QUESTION = 100;
+    private static final int PAGES_PER_QUESTION = 50;
     private static final int PAGE_BEGINNING_LENGTH = 150;
     private static final int DETAILS_LENGTH = 6000;
     private static final int MAX_VALUE_PASSAGES = 30;

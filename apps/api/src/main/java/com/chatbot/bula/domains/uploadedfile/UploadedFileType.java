@@ -1,12 +1,19 @@
 package com.chatbot.bula.domains.uploadedfile;
 
+import lombok.Getter;
+import lombok.RequiredArgsConstructor;
+
 import java.util.Optional;
 
+@Getter
+@RequiredArgsConstructor
 public enum UploadedFileType {
 
-    NOTICE,
-    TERMS_OF_REFERENCE,
-    NOTICE_WITH_TERMS;
+    NOTICE("edital"),
+    TERMS_OF_REFERENCE("TR"),
+    NOTICE_WITH_TERMS("edital");
+
+    private final String label;
 
     public static Optional<UploadedFileType> of(int noticeStartPage, int termsStartPage) {
         if (noticeStartPage == 0 && termsStartPage == 0) {

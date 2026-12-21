@@ -9,6 +9,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UuidGenerator;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -42,6 +43,12 @@ public class UploadedFileEntity {
     @Column(name = "terms_start_page")
     private Integer termsStartPage;
 
+    @Column(name = "published_on")
+    private LocalDate publishedOn;
+
+    @Column(name = "pdf_created_at")
+    private Instant pdfCreatedAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bidding_id")
     private BiddingEntity bidding;
@@ -49,5 +56,41 @@ public class UploadedFileEntity {
     @OneToMany(mappedBy = "uploadedFile", cascade = CascadeType.PERSIST)
     @OrderBy("pageNumber")
     private List<UploadedFilePageEntity> pages = new ArrayList<>();
+
+    public boolean isNoticeOfBidding() {
+        return type != null && type.hasNotice() && bidding != null;
+    }
+
+    public boolean isTermsWithoutBidding() {
+        return type == UploadedFileType.TERMS_OF_REFERENCE && bidding == null;
+    }
+
+    public String biddingGroup() {
+        return bidding == null ? id.toString() : bidding.getId().toString();
+    }
+
+    public String versionGroup() {
+        if (bidding == null) {
+            return id.toString();
+        }
+
+        return bidding.getId() + "-" + type.hasNotice();
+    }
+
+    public boolean isNewerThan(UploadedFileEntity other) {
+        if (differ(publishedOn, other.publishedOn)) {
+            return publishedOn.isAfter(other.publishedOn);
+        }
+
+        if (differ(pdfCreatedAt, other.pdfCreatedAt)) {
+            return pdfCreatedAt.isAfter(other.pdfCreatedAt);
+        }
+
+        return uploadedAt.isAfter(other.uploadedAt);
+    }
+
+    private boolean differ(Object date, Object otherDate) {
+        return date != null && otherDate != null && !date.equals(otherDate);
+    }
 
 }

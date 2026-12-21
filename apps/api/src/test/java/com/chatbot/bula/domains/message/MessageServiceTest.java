@@ -1,19 +1,36 @@
 package com.chatbot.bula.domains.message;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
+import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
+import com.chatbot.bula.domains.message.bidding.BiddingChooser;
+import com.chatbot.bula.domains.message.bidding.BiddingMentions;
+import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.chatbot.bula.domains.message.classification.ClassifiedRequest;
+import com.chatbot.bula.domains.message.classification.ClassifiedRequests;
+import com.chatbot.bula.domains.message.classification.RequestCategory;
+import com.chatbot.bula.domains.message.classification.RequestClassifier;
 import com.chatbot.bula.domains.message.dtos.FirstMessageResult;
 import com.chatbot.bula.domains.message.dtos.MessageFileResponse;
 import com.chatbot.bula.domains.message.dtos.MessageHistoryResponse;
 import com.chatbot.bula.domains.message.dtos.MessageRequest;
 import com.chatbot.bula.domains.message.dtos.MessageResponse;
 import com.chatbot.bula.domains.uploadedfile.PdfReader;
+import com.chatbot.bula.domains.uploadedfile.SignatureDate;
 import com.chatbot.bula.domains.uploadedfile.TestPdf;
+import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileService;
+import com.chatbot.bula.domains.uploadedfile.UploadedFileType;
+import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
+import com.chatbot.bula.domains.uploadedfile.chunk.PageCitations;
+import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
 import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
+import com.chatbot.bula.domains.uploadedfile.identification.TermsMatcher;
 import com.chatbot.bula.evals.EvalDatabase;
 import com.chatbot.bula.mappers.BiddingMapperImpl;
 import com.chatbot.bula.mappers.ChatMapperImpl;
@@ -24,13 +41,18 @@ import com.chatbot.bula.rag.LegalReferences;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Answers;
+import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
+import org.springframework.ai.chat.prompt.PromptTemplate;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -38,6 +60,7 @@ import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabas
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.domain.Pageable;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -48,8 +71,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -57,7 +82,12 @@ import java.util.function.Consumer;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -68,8 +98,9 @@ import static org.mockito.Mockito.when;
 @Import({
         MessageService.class, MessageMapperImpl.class,
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
-        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class,
-        LegalReferences.class, CitationParser.class
+        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class, SignatureDate.class,
+        AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
+        FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class
 })
 class MessageServiceTest {
 
@@ -91,11 +122,17 @@ class MessageServiceTest {
     @Autowired
     private EntityManager entityManager;
 
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
     @MockitoBean(name = "chatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient chatClient;
 
     @MockitoBean(name = "fileChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient fileChatClient;
+
+    @MockitoBean(name = "fileQuestionChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient fileQuestionChatClient;
 
     @MockitoBean(name = "titleChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient titleChatClient;
@@ -106,11 +143,28 @@ class MessageServiceTest {
     @MockitoBean
     private BiddingService biddingService;
 
+    @MockitoBean
+    private TermsMatcher termsMatcher;
+
+    @MockitoBean
+    private RequestClassifier requestClassifier;
+
+    @MockitoBean
+    private FileChunkIndex fileChunkIndex;
+
+    @MockitoBean
+    private BiddingMentions biddingMentions;
+
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @BeforeEach
+    void classifiesAsLegalByDefault() {
+        classifyAs(RequestCategory.LEGAL);
     }
 
     @Test
@@ -132,9 +186,9 @@ class MessageServiceTest {
     @Test
     void answersAndNamesChatFromFileContent() throws IOException {
         UUID notice = upload("edital.pdf", "Contratação de suporte técnico");
+        answerAboutFiles("Este é um edital de suporte técnico.");
         when(titleChatClient.prompt().user("Arquivo: edital.pdf\nContratação de suporte técnico").call().content())
                 .thenReturn("Suporte técnico");
-        answerAboutFiles("Este é um edital de suporte técnico.");
 
         FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest(null, Set.of(notice)));
         List<MessageResponse> stream = result.stream().collectList().block();
@@ -150,6 +204,168 @@ class MessageServiceTest {
     }
 
     @Test
+    void linksTermsToNoticeSentInTheSameMessage() throws IOException {
+        BiddingEntity bidding = biddingOf("5");
+        UUID notice = upload("edital.pdf", "Edital 5", UploadedFileType.NOTICE, bidding);
+        UUID terms = upload("termo.pdf", "Termo de referência", UploadedFileType.TERMS_OF_REFERENCE, null);
+        when(termsMatcher.noticeOf(any(), any())).thenAnswer(call -> Optional.of(call.<List<?>>getArgument(1).get(0)));
+        answerAboutFiles("Recebi o edital e o termo.");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest(null, Set.of(notice, terms))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).extracting(MessageResponse::content).containsExactly("Recebi o edital e o termo.", "");
+        assertThat(biddingIdOf(terms)).isEqualTo(bidding.getId());
+    }
+
+    @Test
+    void asksForTheNoticeWhenTermsHasNoneInTheChat() throws IOException {
+        UUID terms = upload("termo.pdf", "Termo de referência", UploadedFileType.TERMS_OF_REFERENCE, null);
+        answerAboutFiles("Recebi o termo.");
+
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest(null, Set.of(terms)));
+        List<MessageResponse> stream = result.stream().collectList().block();
+
+        String warning = "\n\nNão encontrei nesta conversa o edital correspondente a: termo.pdf. Envie o edital para que eu possa relacioná-los.";
+        assertThat(stream).extracting(MessageResponse::content).containsExactly("Recebi o termo.", warning, "");
+        assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
+                .containsExactly("", "Recebi o termo." + warning);
+        assertThat(biddingIdOf(terms)).isNull();
+        verifyNoInteractions(termsMatcher);
+    }
+
+    @Test
+    void linksTermsSentBeforeTheNotice() throws IOException {
+        BiddingEntity bidding = biddingOf("5");
+        UUID terms = upload("termo.pdf", "Termo de referência", UploadedFileType.TERMS_OF_REFERENCE, null);
+        UUID notice = upload("edital.pdf", "Edital 5", UploadedFileType.NOTICE, bidding);
+        when(termsMatcher.noticeOf(any(), any())).thenAnswer(call -> Optional.of(call.<List<?>>getArgument(1).get(0)));
+        answerAboutFiles("Recebi.");
+        UUID chatId = messageService.sendFirstMessage(new MessageRequest(null, Set.of(terms))).chatId();
+
+        messageService.sendMessage(chatId, new MessageRequest(null, Set.of(notice))).collectList().block();
+
+        assertThat(biddingIdOf(terms)).isEqualTo(bidding.getId());
+    }
+
+    @Test
+    void answersLegalQuestionFromKnowledgeBase() {
+        answerQuestion("O prazo é de 3 dias úteis.");
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Qual o prazo para impugnar?", null))))
+                .containsExactly("O prazo é de 3 dias úteis.", "");
+    }
+
+    @Test
+    void warnsAboutUnavailableRequestWithoutAskingTheModel() {
+        classifyAs(RequestCategory.COSTS, RequestCategory.RECOMMENDATION);
+        nameChat();
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quanto cobrar e vale a pena?", null));
+
+        String warning = "Ainda não consigo calcular custos, margem e lances; recomendar a participação em um certame.";
+        assertThat(contentsOf(result)).containsExactly(warning, "");
+        assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
+                .containsExactly("Quanto cobrar e vale a pena?", warning);
+        verifyNoInteractions(chatClient);
+    }
+
+    @Test
+    void answersLegalPartAndWarnsAboutTheRest() {
+        classifyAs(RequestCategory.COSTS, RequestCategory.LEGAL);
+        answerQuestion("O reajuste é anual.");
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quanto cobrar e o que é reajuste?", null))))
+                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo calcular custos, margem e lances.", "");
+    }
+
+    @Test
+    void answersFileQuestionWithTheCitedPages() throws IOException {
+        UUID notice = upload("edital.pdf", "Visita técnica");
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        answerFromFiles("Não exige visita (edital, p. 35).", 35, 12);
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Precisa de visita?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("Não exige visita (edital, p. 35).", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 35"), true)
+        );
+        verifyNoInteractions(chatClient);
+    }
+
+    @Test
+    void remembersFilesSentEarlierInTheChat() throws IOException {
+        UUID notice = upload("edital.pdf", "Visita técnica");
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        answerFromFiles("Não exige visita (edital, p. 35).", 35);
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Precisa de visita?", Set.of(notice)));
+        contentsOf(first);
+
+        List<MessageResponse> stream = messageService.sendMessage(first.chatId(), new MessageRequest("Tem certeza?", null))
+                .collectList()
+                .block();
+
+        assertThat(stream).last().isEqualTo(new MessageResponse("", List.of("edital.pdf, p. 35"), true));
+        verify(requestClassifier).classify("Tem certeza?", "Não exige visita (edital, p. 35).", true);
+    }
+
+    @Test
+    void asksForTheFileWhenTheChatHasNone() {
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        nameChat();
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Qual a data da sessão?", null))))
+                .containsExactly("Para consultar essa informação, preciso do arquivo. Envie nesta conversa o edital ou o termo de referência.", "");
+        verifyNoInteractions(chatClient, fileQuestionChatClient);
+    }
+
+    @Test
+    void answersLegalPartBeforeTheFilePart() throws IOException {
+        UUID notice = upload("edital.pdf", "Impugnação");
+        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
+                new ClassifiedRequest("Prazo no edital?", RequestCategory.DOCUMENT_QUESTION),
+                new ClassifiedRequest("Prazo na lei?", RequestCategory.LEGAL)
+        )));
+        answerQuestion("Na lei, 3 dias úteis.");
+        answerFromFiles("No edital também (edital, p. 14).", 14);
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Prazo na lei? Prazo no edital?", Set.of(notice)))))
+                .containsExactly("Na lei, 3 dias úteis.", "\n\n", "No edital também (edital, p. 14).", "");
+        verify(chatClient.prompt()).user("Prazo na lei?");
+        verify(fileQuestionChatClient.prompt()).user("Prazo no edital?");
+    }
+
+    @Test
+    void summarizesFilesSentWithVagueText() throws IOException {
+        UUID notice = upload("edital.pdf", "Contratação de suporte técnico");
+        classifyAs(RequestCategory.OTHER);
+        answerAboutFiles("Este é um edital de suporte técnico.");
+        when(titleChatClient.prompt().user("Arquivo: edital.pdf\nContratação de suporte técnico").call().content())
+                .thenReturn("Suporte técnico");
+
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("O que acha?", Set.of(notice)));
+
+        assertThat(contentsOf(result)).containsExactly("Este é um edital de suporte técnico.", "");
+        assertThat(chatService.get(result.chatId()).title()).isEqualTo("Suporte técnico");
+        verifyNoInteractions(chatClient);
+    }
+
+    @Test
+    void classifiesWithThePreviousAnswer() {
+        answerQuestion("Dispensa é a contratação direta.");
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("O que é dispensa?", null));
+        contentsOf(first);
+
+        messageService.sendMessage(first.chatId(), new MessageRequest("E até que valor?", null)).collectList().block();
+
+        verify(requestClassifier).classify("O que é dispensa?", "", false);
+        verify(requestClassifier).classify("E até que valor?", "Dispensa é a contratação direta.", false);
+    }
+
+    @Test
     void rejectsUnknownFileWithoutCreatingChat() {
         MessageRequest request = new MessageRequest("Analise", Set.of(UUID.randomUUID()));
 
@@ -157,12 +373,176 @@ class MessageServiceTest {
         assertThat(chatRepository.count()).isZero();
     }
 
+    @Test
+    void answersEachBiddingUnderItsOwnTitle() throws IOException {
+        Set<UUID> notices = twoNotices();
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        when(biddingMentions.in(anyString(), anyList())).thenAnswer(call -> call.getArgument(1));
+        answerFromFiles("A sessão é em abril (edital, p. 1).", 1);
+
+        List<String> contents = contentsOf(messageService.sendFirstMessage(new MessageRequest("Qual a data de cada um?", notices)));
+
+        assertThat(contents).containsSubsequence("A sessão é em abril (edital, p. 1).", "A sessão é em abril (edital, p. 1).");
+        assertThat(String.join("", contents))
+                .contains("**Certame 5/2026 - SAAE de Linhares**\n\n")
+                .contains("\n\n**Certame 90066/2026 - Senado Federal**\n\n");
+    }
+
+    @Test
+    void asksWhichBiddingAndThenAnswersThePendingQuestion() throws IOException {
+        Set<UUID> notices = twoNotices();
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        when(biddingMentions.in(anyString(), anyList())).thenAnswer(call -> mentioned(call.getArgument(0), call.getArgument(1)));
+        answerFromFiles("A sessão é em julho (edital, p. 1).", 1);
+
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Qual a data da sessão?", notices));
+        String question = contentsOf(first).get(0).replace(System.lineSeparator(), "\n");
+        List<MessageResponse> answer = messageService.sendMessage(first.chatId(), new MessageRequest("do Senado", null))
+                .collectList()
+                .block();
+
+        assertThat(question).startsWith("Esta conversa tem arquivos de mais de um certame. De qual deles você está falando?\n- Certame ");
+        assertThat(answer).extracting(MessageResponse::content).containsExactly("A sessão é em julho (edital, p. 1).", "");
+        verify(requestClassifier).classify(eq("Qual a data da sessão? do Senado"), anyString(), eq(true));
+        assertThat(questionsAskedAboutFiles()).containsExactly("Qual a data da sessão?");
+        assertThat(historyOf(first.chatId())).extracting(MessageHistoryResponse::content).contains("do Senado");
+    }
+
+    @Test
+    void continuesWithTheBiddingOfThePreviousAnswer() throws IOException {
+        Set<UUID> notices = twoNotices();
+        classifyAs(RequestCategory.DOCUMENT_QUESTION);
+        when(biddingMentions.in(anyString(), anyList())).thenAnswer(call -> mentioned(call.getArgument(0), call.getArgument(1)));
+        answerFromFiles("O pagamento é em 30 dias (edital, p. 9).", 9);
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Qual a vigência no Senado?", notices));
+        contentsOf(first);
+        UUID chatId = first.chatId();
+
+        List<MessageResponse> answer = messageService.sendMessage(chatId, new MessageRequest("e o pagamento?", null))
+                .collectList()
+                .block();
+
+        assertThat(answer).extracting(MessageResponse::content).containsExactly("O pagamento é em 30 dias (edital, p. 9).", "");
+        assertThat(answeredBiddingsIn(chatId)).containsOnly("Senado Federal");
+    }
+
+    private List<String> questionsAskedAboutFiles() {
+        ArgumentCaptor<String> questions = ArgumentCaptor.forClass(String.class);
+        verify(fileQuestionChatClient.prompt(), atLeastOnce()).user(questions.capture());
+
+        return questions.getAllValues()
+                .stream()
+                .filter(question -> !question.isEmpty())
+                .distinct()
+                .toList();
+    }
+
+    private Set<UUID> twoNotices() throws IOException {
+        UUID linhares = upload("edital-linhares.pdf", "Edital 5", UploadedFileType.NOTICE, biddingOf("5", "SAAE de Linhares"));
+        UUID senate = upload("edital-senado.pdf", "Edital 90066", UploadedFileType.NOTICE, biddingOf("90066", "Senado Federal"));
+
+        return Set.of(linhares, senate);
+    }
+
+    private List<BiddingFiles> mentioned(String question, List<BiddingFiles> biddings) {
+        return biddings.stream()
+                .filter(bidding -> question.contains("Senado") && bidding.label().contains("Senado"))
+                .toList();
+    }
+
+    private List<String> answeredBiddingsIn(UUID chatId) {
+        entityManager.flush();
+
+        return jdbcTemplate.queryForList("""
+                SELECT b.agency_name
+                FROM message_biddings mb
+                JOIN messages m ON m.id = mb.message_id
+                JOIN biddings b ON b.id = mb.bidding_id
+                WHERE m.chat_id = ?
+                """, String.class, chatId);
+    }
+
+    private void classifyAs(RequestCategory... categories) {
+        List<ClassifiedRequest> requests = Arrays.stream(categories)
+                .map(category -> new ClassifiedRequest("", category))
+                .toList();
+
+        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(requests));
+    }
+
+    private void nameChat() {
+        when(titleChatClient.prompt().user(anyString()).call().content()).thenReturn("Licitação");
+    }
+
+    private ChatClientResponse responseWith(String answer) {
+        return new ChatClientResponse(new ChatResponse(List.of(new Generation(new AssistantMessage(answer)))), Map.of());
+    }
+
+    private void answerQuestion(String answer) {
+        nameChat();
+
+        when(chatClient.prompt().user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void answerFromFiles(String answer, int... pages) {
+        nameChat();
+
+        List<Document> chunks = Arrays.stream(pages)
+                .mapToObj(page -> new Document("texto", PageReference.of("edital.pdf", "NOTICE", page).toMetadata()))
+                .toList();
+        ChatClientResponse response = responseWith(answer).mutate()
+                .context(Map.of(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT, chunks))
+                .build();
+
+        when(fileQuestionChatClient.prompt().user(anyString()).advisors(any(Consumer.class)).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(response));
+    }
+
+    private List<String> contentsOf(FirstMessageResult result) {
+        return result.stream()
+                .map(MessageResponse::content)
+                .collectList()
+                .block();
+    }
+
     private void answerAboutFiles(String answer) {
-        ChatClientResponse response = new ChatClientResponse(
-                new ChatResponse(List.of(new Generation(new AssistantMessage(answer)))), Map.of());
+        nameChat();
 
         when(fileChatClient.prompt().system(any(Consumer.class)).user(any(Consumer.class)).advisors(any(Consumer.class)).stream().chatClientResponse())
-                .thenReturn(Flux.just(response));
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private UUID upload(String name, String text, UploadedFileType type, BiddingEntity bidding) throws IOException {
+        UUID id = upload(name, text);
+        UploadedFileEntity file = entityManager.find(UploadedFileEntity.class, id);
+        file.setType(type);
+        file.setBidding(bidding);
+        entityManager.flush();
+
+        return id;
+    }
+
+    private BiddingEntity biddingOf(String number) {
+        return biddingOf(number, "SAAE de Linhares");
+    }
+
+    private BiddingEntity biddingOf(String number, String agency) {
+        BiddingEntity bidding = new BiddingEntity();
+        bidding.setAgencyName(agency);
+        bidding.setNumber(number);
+        bidding.setYear(2026);
+        entityManager.persist(bidding);
+
+        return bidding;
+    }
+
+    private UUID biddingIdOf(UUID fileId) {
+        entityManager.flush();
+        entityManager.clear();
+        BiddingEntity bidding = entityManager.find(UploadedFileEntity.class, fileId).getBidding();
+
+        return bidding == null ? null : bidding.getId();
     }
 
     private UUID upload(String name, String text) throws IOException {
@@ -182,6 +562,26 @@ class MessageServiceTest {
         @Bean
         ObservationRegistry observationRegistry() {
             return ObservationRegistry.NOOP;
+        }
+
+        @Bean
+        PromptTemplate missingNoticeTemplate() {
+            return new PromptTemplate(new ClassPathResource("ai/prompts/missing-notice.st"));
+        }
+
+        @Bean
+        PromptTemplate missingFileTemplate() {
+            return new PromptTemplate(new ClassPathResource("ai/prompts/missing-file.st"));
+        }
+
+        @Bean
+        PromptTemplate biddingChoiceTemplate() {
+            return new PromptTemplate(new ClassPathResource("ai/prompts/bidding-choice.st"));
+        }
+
+        @Bean
+        PromptTemplate unavailableRequestTemplate() {
+            return new PromptTemplate(new ClassPathResource("ai/prompts/unavailable-request.st"));
         }
 
     }

@@ -23,6 +23,9 @@ public class IdentificationConfig {
     @Value("classpath:ai/prompts/same-agency.st")
     private Resource sameAgencyPrompt;
 
+    @Value("classpath:ai/prompts/terms-notice.st")
+    private Resource termsNoticePrompt;
+
     @Bean
     public ChatClient identificationChatClient(ChatClient.Builder builder) {
         return builder
@@ -48,6 +51,11 @@ public class IdentificationConfig {
     @Bean
     public PromptTemplate sameAgencyTemplate() {
         return new PromptTemplate(sameAgencyPrompt);
+    }
+
+    @Bean
+    public PromptTemplate termsNoticeTemplate() {
+        return new PromptTemplate(termsNoticePrompt);
     }
 
 }

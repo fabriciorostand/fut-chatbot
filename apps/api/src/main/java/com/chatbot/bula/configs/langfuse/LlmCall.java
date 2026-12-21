@@ -7,11 +7,15 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public enum LlmCall {
 
+    CLASSIFY_REQUEST("classificar-pedido"),
     REWRITE_QUESTION("reescrever-pergunta"),
     EXPAND_SEARCH("expandir-busca"),
     EXTRACT_REFERENCES("extrair-referencias"),
     ANSWER_QUESTION("gerar-resposta"),
     ANSWER_FILES("responder-arquivos"),
+    FIND_FILE_SUBJECT("identificar-assunto"),
+    ANSWER_FILE_QUESTION("responder-sobre-arquivos"),
+    FIND_MENTIONED_BIDDINGS("identificar-certame"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo");
 

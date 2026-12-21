@@ -2,9 +2,11 @@ package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
 import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
 import com.chatbot.bula.domains.uploadedfile.identification.IdentifiedFile;
+import com.chatbot.bula.domains.uploadedfile.identification.TermsMatcher;
 import com.chatbot.bula.mappers.UploadedFileMapper;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -12,9 +14,13 @@ import org.apache.commons.codec.digest.DigestUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,7 +32,10 @@ public class UploadedFileService {
     private final PdfReader pdfReader;
     private final FileIdentifier fileIdentifier;
     private final BiddingService biddingService;
+    private final TermsMatcher termsMatcher;
     private final FileExcerptProperties fileExcerpt;
+    private final FileChunkIndex fileChunkIndex;
+    private final SignatureDate signatureDate;
 
     @Transactional
     public UploadedFileResponse upload(String name, byte[] content) {
@@ -39,7 +48,68 @@ public class UploadedFileService {
             identify(uploadedFile);
         }
 
-        return uploadedFileMapper.toResponse(uploadedFileRepository.save(uploadedFile));
+        UploadedFileEntity savedFile = uploadedFileRepository.saveAndFlush(uploadedFile);
+
+        fileChunkIndex.addIfMissing(savedFile);
+
+        return uploadedFileMapper.toResponse(savedFile);
+    }
+
+    @Transactional
+    public List<UploadedFileEntity> linkTermsInChat(UUID chatId) {
+        List<UploadedFileEntity> files = uploadedFileRepository.findAllByChatId(chatId);
+        List<UploadedFileEntity> notices = files.stream()
+                .filter(UploadedFileEntity::isNoticeOfBidding)
+                .toList();
+
+        files.stream()
+                .filter(UploadedFileEntity::isTermsWithoutBidding)
+                .forEach(terms -> linkToNotice(terms, notices));
+
+        return files.stream()
+                .filter(UploadedFileEntity::isTermsWithoutBidding)
+                .toList();
+    }
+
+    public boolean existsInChat(UUID chatId) {
+        return uploadedFileRepository.existsByChatId(chatId);
+    }
+
+    @Transactional
+    public List<BiddingFiles> biddingsInChat(UUID chatId) {
+        List<UploadedFileEntity> files = currentVersions(uploadedFileRepository.findAllByChatId(chatId));
+
+        files.forEach(fileChunkIndex::addIfMissing);
+
+        Map<String, List<UploadedFileEntity>> filesByBidding = files.stream()
+                .sorted(Comparator.comparing(UploadedFileEntity::getUploadedAt))
+                .collect(Collectors.groupingBy(UploadedFileEntity::biddingGroup, LinkedHashMap::new, Collectors.toList()));
+
+        return filesByBidding.values()
+                .stream()
+                .map(BiddingFiles::of)
+                .toList();
+    }
+
+    private List<UploadedFileEntity> currentVersions(List<UploadedFileEntity> files) {
+        Map<String, UploadedFileEntity> newestByGroup = files.stream()
+                .collect(Collectors.toMap(
+                        UploadedFileEntity::versionGroup,
+                        Function.identity(),
+                        (file, other) -> file.isNewerThan(other) ? file : other,
+                        LinkedHashMap::new
+                ));
+
+        return List.copyOf(newestByGroup.values());
+    }
+
+    private void linkToNotice(UploadedFileEntity terms, List<UploadedFileEntity> notices) {
+        if (notices.isEmpty()) {
+            return;
+        }
+
+        termsMatcher.noticeOf(terms, notices)
+                .ifPresent(notice -> terms.setBidding(notice.getBidding()));
     }
 
     public List<UploadedFileEntity> findAllById(Set<UUID> ids) {
@@ -72,12 +142,20 @@ public class UploadedFileService {
     }
 
     private UploadedFileEntity read(String name, String contentHash, byte[] content) {
-        List<PdfPage> pages = pdfReader.read(content);
+        PdfDocument document = pdfReader.read(content);
         UploadedFileEntity uploadedFile = uploadedFileMapper.toEntity(name, contentHash);
+        List<String> texts = document.pages()
+                .stream()
+                .map(PdfPage::content)
+                .toList();
 
-        pages.stream()
+        document.pages()
+                .stream()
                 .map(page -> uploadedFileMapper.toPageEntity(uploadedFile, page))
                 .forEach(uploadedFile.getPages()::add);
+
+        uploadedFile.setPdfCreatedAt(document.createdAt());
+        uploadedFile.setPublishedOn(signatureDate.latestIn(texts).orElse(null));
 
         return uploadedFile;
     }

@@ -8,11 +8,21 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
 
 public class TestPdf {
 
     public static byte[] withPages(String... pages) throws IOException {
+        return createdAt(null, pages);
+    }
+
+    public static byte[] createdAt(Instant creation, String... pages) throws IOException {
         try (PDDocument document = new PDDocument(); ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+            document.getDocumentInformation().setCreationDate(calendarOf(creation));
+
             for (String text : pages) {
                 addPage(document, text);
             }
@@ -21,6 +31,14 @@ public class TestPdf {
 
             return output.toByteArray();
         }
+    }
+
+    private static Calendar calendarOf(Instant instant) {
+        if (instant == null) {
+            return null;
+        }
+
+        return GregorianCalendar.from(instant.atZone(ZoneOffset.UTC));
     }
 
     private static void addPage(PDDocument document, String text) throws IOException {

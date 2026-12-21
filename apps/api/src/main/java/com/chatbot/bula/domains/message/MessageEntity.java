@@ -1,5 +1,6 @@
 package com.chatbot.bula.domains.message;
 
+import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.chat.ChatEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import jakarta.persistence.*;
@@ -49,5 +50,13 @@ public class MessageEntity {
     @OrderBy("name")
     @BatchSize(size = 100)
     private List<UploadedFileEntity> files = new ArrayList<>();
+
+    @ManyToMany
+    @JoinTable(
+            name = "message_biddings",
+            joinColumns = @JoinColumn(name = "message_id"),
+            inverseJoinColumns = @JoinColumn(name = "bidding_id")
+    )
+    private List<BiddingEntity> biddings = new ArrayList<>();
 
 }

@@ -1,9 +1,14 @@
 package com.chatbot.bula.domains.message;
 
+import com.chatbot.bula.domains.bidding.BiddingEntity;
+import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatEntity;
 import com.chatbot.bula.domains.chat.ChatRequestContext;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
+import com.chatbot.bula.domains.message.classification.ClassifiedRequests;
+import com.chatbot.bula.domains.message.classification.RequestCategory;
+import com.chatbot.bula.domains.message.classification.RequestClassifier;
 import com.chatbot.bula.domains.message.dtos.FirstMessageResult;
 import com.chatbot.bula.domains.message.dtos.MessageRequest;
 import com.chatbot.bula.domains.message.dtos.MessageResponse;
@@ -11,17 +16,10 @@ import com.chatbot.bula.domains.message.dtos.MessageHistoryResponse;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileService;
 import com.chatbot.bula.mappers.MessageMapper;
-import com.chatbot.bula.rag.LegalReferences;
 import io.micrometer.observation.Observation;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.ChatClientResponse;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.model.ChatResponse;
-import org.springframework.ai.chat.model.Generation;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
+import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -29,7 +27,10 @@ import org.springframework.transaction.annotation.Transactional;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -45,14 +46,19 @@ public class MessageService {
     private final MessageRepository messageRepository;
     private final MessageMapper messageMapper;
     private final ChatRequestObservation chatRequestObservation;
-    private final LegalReferences legalReferences;
+    private final AnswerSources answerSources;
     private final UploadedFileService uploadedFileService;
+    private final PromptTemplate missingNoticeTemplate;
+    private final RequestClassifier requestClassifier;
+    private final PromptTemplate unavailableRequestTemplate;
+    private final FileQuestionAnswerer fileQuestionAnswerer;
+    private final AnswerStream answerStream;
 
     public Flux<MessageResponse> sendMessage(UUID chatId, MessageRequest request) {
         ChatRequestContext context = new ChatRequestContext(request.message());
         Observation chatRequest = chatRequestObservation.start(context);
 
-        Flux<MessageResponse> stream = chatRequestObservation.beforeStream(chatRequest, () -> continueChat(chatId, context, request.fileIds()));
+        Flux<MessageResponse> stream = chatRequestObservation.beforeStream(chatRequest, () -> continueChat(chatId, context, request));
 
         return chatRequestObservation.untilStreamEnds(chatRequest, stream);
     }
@@ -66,62 +72,142 @@ public class MessageService {
         return new FirstMessageResult(result.chatId(), chatRequestObservation.untilStreamEnds(chatRequest, result.stream()));
     }
 
-    private Flux<MessageResponse> continueChat(UUID chatId, ChatRequestContext context, Set<UUID> fileIds) {
+    private Flux<MessageResponse> continueChat(UUID chatId, ChatRequestContext context, MessageRequest request) {
         ChatEntity chat = chatService.findById(chatId);
-        List<UploadedFileEntity> files = uploadedFileService.findAllById(fileIds);
+        List<UploadedFileEntity> files = uploadedFileService.findAllById(request.fileIds());
+        List<MessageEntity> lastMessages = messageRepository.findTop2ByChatIdOrderBySentAtDesc(chatId);
         context.setChatId(chat.getId());
+        Optional<String> pendingQuestion = fileQuestionAnswerer.pendingQuestion(lastMessages, request.message());
+        context.setQuestion(pendingQuestion.map(pending -> pending + " " + request.message()).orElse(request.message()));
+        pendingQuestion.ifPresent(context::setResumedQuestion);
 
-        saveMessage(chat, MessageSender.USER, context.getQuestion(), files);
+        boolean hasFiles = !files.isEmpty() || uploadedFileService.existsInChat(chatId);
+        ClassifiedRequests requests = classify(context.getQuestion(), previousAnswerIn(chat), hasFiles);
 
-        return askAssistant(chat, context, files);
+        saveMessage(chat, MessageSender.USER, request.message(), files);
+
+        return askAssistant(chat, context, files, requests, previousBiddingIdsIn(lastMessages));
     }
 
     private FirstMessageResult startChat(ChatRequestContext context, Set<UUID> fileIds) {
         List<UploadedFileEntity> files = uploadedFileService.findAllById(fileIds);
-        String title = titleFor(context.getQuestion(), fileIds);
+        ClassifiedRequests requests = classify(context.getQuestion(), "", !files.isEmpty());
+        String title = onlyPresentsFiles(files, requests)
+                ? chatService.generateTitle(uploadedFileService.excerptOf(fileIds))
+                : chatService.generateTitle(context.getQuestion());
         ChatEntity chat = chatService.save(title);
         context.setChatId(chat.getId());
 
         saveMessage(chat, MessageSender.USER, context.getQuestion(), files);
 
-        Flux<MessageResponse> stream = askAssistant(chat, context, files);
+        Flux<MessageResponse> stream = askAssistant(chat, context, files, requests, List.of());
 
         return new FirstMessageResult(chat.getId(), stream);
     }
 
-    private String titleFor(String question, Set<UUID> fileIds) {
-        if (question.isBlank()) {
-            return chatService.generateTitle(uploadedFileService.excerptOf(fileIds));
+    private List<UploadedFileEntity> termsWithoutNotice(ChatEntity chat, List<UploadedFileEntity> files) {
+        if (files.isEmpty()) {
+            return List.of();
         }
 
-        return chatService.generateTitle(question);
+        return uploadedFileService.linkTermsInChat(chat.getId());
     }
 
-    private Flux<MessageResponse> askAssistant(ChatEntity chat, ChatRequestContext context, List<UploadedFileEntity> files) {
-        Flux<ChatClientResponse> responses = promptFor(context.getQuestion(), files)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, chat.getId().toString()))
-                .stream()
-                .chatClientResponse();
+    private ClassifiedRequests classify(String question, String previousAnswer, boolean hasFiles) {
+        if (question.isBlank()) {
+            return new ClassifiedRequests(List.of());
+        }
 
+        return requestClassifier.classify(question, previousAnswer, hasFiles);
+    }
+
+    private boolean onlyPresentsFiles(List<UploadedFileEntity> files, ClassifiedRequests requests) {
+        return !files.isEmpty() && requests.hasNoDefinedRequest();
+    }
+
+    private Flux<MessageResponse> askAssistant(ChatEntity chat,
+                                               ChatRequestContext context,
+                                               List<UploadedFileEntity> files,
+                                               ClassifiedRequests requests,
+                                               List<UUID> previousBiddingIds) {
+        List<UploadedFileEntity> termsWithoutNotice = termsWithoutNotice(chat, files);
         StringBuilder reply = context.getAnswer();
 
-        return responses
-                .doOnNext(response -> context.setDocuments(documentsOf(response)))
-                .map(this::tokenOf)
-                .filter(token -> !token.isEmpty())
+        return answerTo(context, files, requests, previousBiddingIds)
+                .concatWith(missingNoticeWarning(termsWithoutNotice))
                 .doOnNext(reply::append)
-                .doOnComplete(() ->  saveAssistantAnswer(chat, reply))
+                .doOnComplete(() ->  saveAssistantAnswer(chat, reply, context.getBiddings()))
                 .map(token -> new MessageResponse(token, List.of(), false))
-                .concatWith(Mono.fromSupplier(() -> new MessageResponse("", legalReferences.citations(context.getDocuments()), true)));
+                .concatWith(Mono.fromSupplier(() -> new MessageResponse("", answerSources.of(context), true)));
     }
 
-    private ChatClient.ChatClientRequestSpec promptFor(String question, List<UploadedFileEntity> files) {
-        if (question.isBlank()) {
-            return promptAbout(files);
+    private Flux<String> answerTo(ChatRequestContext context,
+                                  List<UploadedFileEntity> files,
+                                  ClassifiedRequests requests,
+                                  List<UUID> previousBiddingIds) {
+        if (onlyPresentsFiles(files, requests)) {
+            files.stream()
+                    .map(UploadedFileEntity::getBidding)
+                    .filter(Objects::nonNull)
+                    .distinct()
+                    .forEach(context.getBiddings()::add);
+
+            return answerStream.tokensOf(promptAbout(files), context, context::setDocuments);
         }
 
-        return chatClient.prompt()
-                .user(question);
+        List<Flux<String>> answers = new ArrayList<>();
+
+        if (requests.usesKnowledgeBase()) {
+            String legalQuestion = requests.partAbout(RequestCategory.LEGAL, context.getQuestion());
+            answers.add(answerStream.tokensOf(chatClient.prompt().user(legalQuestion), context, context::setDocuments));
+        }
+
+        if (requests.asksAboutFiles()) {
+            String fileQuestion = requests.partAbout(RequestCategory.DOCUMENT_QUESTION, context.getQuestion());
+            answers.add(fileQuestionAnswerer.answer(context, fileQuestion, files, previousBiddingIds));
+        }
+
+        if (!requests.unavailable().isEmpty()) {
+            answers.add(Flux.just(unavailableWarning(requests.unavailable())));
+        }
+
+        return answers.stream()
+                .reduce((first, second) -> first.concatWith(Flux.just("\n\n")).concatWith(second))
+                .orElseThrow();
+    }
+
+    private String previousAnswerIn(ChatEntity chat) {
+        return messageRepository.findFirstByChatIdAndSenderOrderBySentAtDesc(chat.getId(), MessageSender.ASSISTANT)
+                .map(MessageEntity::getContent)
+                .orElse("");
+    }
+
+    private String unavailableWarning(List<RequestCategory> unavailable) {
+        String topics = unavailable.stream()
+                .map(RequestCategory::getDescription)
+                .collect(Collectors.joining("; "));
+
+        return unavailableRequestTemplate.render(Map.of("topics", topics));
+    }
+
+    private List<UUID> previousBiddingIdsIn(List<MessageEntity> lastMessages) {
+        return lastMessages.stream()
+                .filter(message -> message.getSender() == MessageSender.ASSISTANT)
+                .findFirst()
+                .map(message -> messageRepository.findBiddingIdsByMessageId(message.getId()))
+                .orElse(List.of());
+    }
+
+    private Flux<String> missingNoticeWarning(List<UploadedFileEntity> termsWithoutNotice) {
+        if (termsWithoutNotice.isEmpty()) {
+            return Flux.empty();
+        }
+
+        String names = termsWithoutNotice.stream()
+                .map(UploadedFileEntity::getName)
+                .collect(Collectors.joining(", "));
+
+        return Flux.just("\n\n" + missingNoticeTemplate.render(Map.of("names", names)));
     }
 
     private ChatClient.ChatClientRequestSpec promptAbout(List<UploadedFileEntity> files) {
@@ -137,26 +223,15 @@ public class MessageService {
                 .user(user -> user.param("names", names));
     }
 
-    @SuppressWarnings("unchecked")
-    private List<Document> documentsOf(ChatClientResponse response) {
-        return (List<Document>) response.context()
-                .getOrDefault(RetrievalAugmentationAdvisor.DOCUMENT_CONTEXT, List.of());
-    }
-
-    private String tokenOf(ChatClientResponse response) {
-        return Optional.ofNullable(response.chatResponse())
-                .map(ChatResponse::getResult)
-                .map(Generation::getOutput)
-                .map(AssistantMessage::getText)
-                .orElse("");
-    }
-
-    private void saveAssistantAnswer(ChatEntity chat, StringBuilder reply) {
+    private void saveAssistantAnswer(ChatEntity chat, StringBuilder reply, List<BiddingEntity> biddings) {
         if (reply.isEmpty()) {
             return;
         }
 
-        saveMessage(chat, MessageSender.ASSISTANT, reply.toString(), List.of());
+        MessageEntity entity = messageMapper.toEntity(chat, MessageSender.ASSISTANT, reply.toString(), List.of());
+        entity.getBiddings().addAll(biddings);
+
+        messageRepository.save(entity);
     }
 
     @Transactional(readOnly = true)

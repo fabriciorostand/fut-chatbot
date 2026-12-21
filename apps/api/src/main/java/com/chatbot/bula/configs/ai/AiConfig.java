@@ -49,6 +49,15 @@ public class AiConfig {
     @Value("classpath:ai/prompts/file-message.st")
     private Resource fileMessagePrompt;
 
+    @Value("classpath:ai/prompts/missing-notice.st")
+    private Resource missingNoticePrompt;
+
+    @Value("classpath:ai/prompts/request-classification.st")
+    private Resource requestClassificationPrompt;
+
+    @Value("classpath:ai/prompts/unavailable-request.st")
+    private Resource unavailableRequestPrompt;
+
     @Bean
     public ChatMemory chatMemory(JdbcChatMemoryRepository repository) {
         return MessageWindowChatMemory.builder()
@@ -98,6 +107,30 @@ public class AiConfig {
                         .param(LlmCall.PARAM, LlmCall.ANSWER_FILES)
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build()))
                 .build();
+    }
+
+    @Bean
+    public PromptTemplate missingNoticeTemplate() {
+        return new PromptTemplate(missingNoticePrompt);
+    }
+
+    @Bean
+    public ChatClient classificationChatClient(ChatClient.Builder builder, TokenLimitProperties tokenLimits) {
+        return builder
+                .defaultOptions(ChatOptions.builder()
+                        .maxTokens(tokenLimits.requestClassification()))
+                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.CLASSIFY_REQUEST))
+                .build();
+    }
+
+    @Bean
+    public PromptTemplate requestClassificationTemplate() {
+        return new PromptTemplate(requestClassificationPrompt);
+    }
+
+    @Bean
+    public PromptTemplate unavailableRequestTemplate() {
+        return new PromptTemplate(unavailableRequestPrompt);
     }
 
     @Bean

@@ -1,0 +1,1 @@
+Para consultar essa informação, preciso do arquivo. Envie nesta conversa o edital ou o termo de referência.

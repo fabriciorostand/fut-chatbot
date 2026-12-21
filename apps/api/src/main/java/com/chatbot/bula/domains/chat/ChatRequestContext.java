@@ -1,22 +1,29 @@
 package com.chatbot.bula.domains.chat;
 
+import com.chatbot.bula.domains.bidding.BiddingEntity;
 import io.micrometer.observation.Observation;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
 import lombok.Setter;
 import org.springframework.ai.document.Document;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
 @Getter
 @Setter
-@RequiredArgsConstructor
 public class ChatRequestContext extends Observation.Context {
 
-    private final String question;
+    private String question;
+    private String resumedQuestion;
     private final StringBuilder answer = new StringBuilder();
     private UUID chatId;
     private List<Document> documents = List.of();
+    private final List<FileAnswer> fileAnswers = new ArrayList<>();
+    private final List<BiddingEntity> biddings = new ArrayList<>();
+
+    public ChatRequestContext(String question) {
+        this.question = question;
+    }
 
 }

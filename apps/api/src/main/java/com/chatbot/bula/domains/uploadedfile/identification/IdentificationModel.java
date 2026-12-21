@@ -19,6 +19,7 @@ public class IdentificationModel {
     private final PromptTemplate biddingDetailsTemplate;
     private final PromptTemplate estimatedValueTemplate;
     private final PromptTemplate sameAgencyTemplate;
+    private final PromptTemplate termsNoticeTemplate;
 
     public DocumentStart findDocumentStart(String pages) {
         return ask(documentStartTemplate, Map.of("pages", pages), DocumentStart.class);
@@ -34,6 +35,10 @@ public class IdentificationModel {
 
     public boolean isSameAgency(String first, String second) {
         return ask(sameAgencyTemplate, Map.of("first", first, "second", second), SameAgency.class).same();
+    }
+
+    public NoticePosition findNoticeOfTerms(String terms, String notices) {
+        return ask(termsNoticeTemplate, Map.of("terms", terms, "notices", notices), NoticePosition.class);
     }
 
     private <T> T ask(PromptTemplate template, Map<String, Object> values, Class<T> answerType) {

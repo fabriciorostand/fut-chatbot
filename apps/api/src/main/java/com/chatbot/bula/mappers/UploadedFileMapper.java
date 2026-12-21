@@ -19,6 +19,8 @@ public interface UploadedFileMapper {
     @Mapping(target = "type", ignore = true)
     @Mapping(target = "termsStartPage", ignore = true)
     @Mapping(target = "bidding", ignore = true)
+    @Mapping(target = "publishedOn", ignore = true)
+    @Mapping(target = "pdfCreatedAt", ignore = true)
     UploadedFileEntity toEntity(String name, String contentHash);
 
     @Mapping(target = "id", ignore = true)

@@ -1,0 +1,55 @@
+package com.chatbot.bula.domains.message.classification;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+public record ClassifiedRequests(
+
+        List<ClassifiedRequest> requests
+
+) {
+
+    public ClassifiedRequests {
+        requests = requests == null ? List.of() : requests;
+    }
+
+    public List<RequestCategory> categories() {
+        return requests.stream()
+                .map(ClassifiedRequest::category)
+                .distinct()
+                .toList();
+    }
+
+    public List<RequestCategory> unavailable() {
+        return categories()
+                .stream()
+                .filter(category -> !category.isAvailable())
+                .toList();
+    }
+
+    public boolean hasNoDefinedRequest() {
+        return categories()
+                .stream()
+                .allMatch(category -> category == RequestCategory.OTHER);
+    }
+
+    public boolean usesKnowledgeBase() {
+        return categories().contains(RequestCategory.LEGAL) || hasNoDefinedRequest();
+    }
+
+    public boolean asksAboutFiles() {
+        return categories().contains(RequestCategory.DOCUMENT_QUESTION);
+    }
+
+    public String partAbout(RequestCategory category, String message) {
+        if (categories().size() == 1) {
+            return message;
+        }
+
+        return requests.stream()
+                .filter(request -> request.category() == category)
+                .map(ClassifiedRequest::excerpt)
+                .collect(Collectors.joining(" "));
+    }
+
+}

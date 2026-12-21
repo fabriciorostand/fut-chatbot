@@ -2,17 +2,23 @@ package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
+import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
+import com.chatbot.bula.domains.uploadedfile.chunk.PageSplitter;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
 import com.chatbot.bula.domains.uploadedfile.identification.DocumentStart;
 import com.chatbot.bula.domains.uploadedfile.identification.ExtractedBidding;
 import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
 import com.chatbot.bula.domains.uploadedfile.identification.IdentificationModel;
+import com.chatbot.bula.domains.uploadedfile.identification.TermsMatcher;
 import com.chatbot.bula.evals.EvalDatabase;
 import com.chatbot.bula.exceptions.FileIdentificationException;
 import com.chatbot.bula.mappers.BiddingMapperImpl;
 import com.chatbot.bula.mappers.UploadedFileMapperImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -28,12 +34,17 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -43,8 +54,8 @@ import static org.mockito.Mockito.when;
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
-        UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class, FileIdentifier.class,
-        BiddingService.class, BiddingMapperImpl.class
+        UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class, FileIdentifier.class, TermsMatcher.class,
+        BiddingService.class, BiddingMapperImpl.class, FileChunkIndex.class, PageSplitter.class, SignatureDate.class
 })
 class UploadedFileServiceTest {
 
@@ -58,6 +69,9 @@ class UploadedFileServiceTest {
     private UploadedFileRepository uploadedFileRepository;
 
     @Autowired
+    private FileChunkIndex fileChunkIndex;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @MockitoSpyBean
@@ -65,6 +79,9 @@ class UploadedFileServiceTest {
 
     @MockitoBean
     private IdentificationModel identificationModel;
+
+    @MockitoBean
+    private EmbeddingModel embeddingModel;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -76,6 +93,72 @@ class UploadedFileServiceTest {
     @BeforeEach
     void identifiesNothingByDefault() {
         when(identificationModel.findDocumentStart(any())).thenReturn(new DocumentStart(0, 0));
+    }
+
+    @BeforeEach
+    void embedsAnyText() {
+        when(embeddingModel.embed(anyList())).thenAnswer(call -> call.<List<String>>getArgument(0)
+                .stream()
+                .map(text -> embeddingOf(text.length()))
+                .toList());
+    }
+
+    @Test
+    void savesChunksLinkedToTheirPages() throws IOException {
+        uploadedFileService.upload("edital.pdf", TestPdf.withPages("Edital", "", "Anexo I"));
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT page.page_number || ': ' || chunk.content || ' ' || (chunk.embedding::real[])[1]
+                FROM uploaded_file_chunks chunk
+                JOIN uploaded_file_pages page ON page.id = chunk.uploaded_file_page_id
+                ORDER BY page.page_number
+                """, String.class))
+                .containsExactly("1: Edital 6", "3: Anexo I 7");
+    }
+
+    @Test
+    void findsClosestChunksOnlyInTheGivenFiles() throws IOException {
+        UUID notice = uploadedFileService.upload("edital.pdf", TestPdf.withPages("Edital", "Anexo I")).id();
+        uploadedFileService.upload("outro.pdf", TestPdf.withPages("Multas")).id();
+        when(embeddingModel.embed("Multas")).thenReturn(embeddingOf(1, 0));
+        jdbcTemplate.update("UPDATE uploaded_file_chunks SET embedding = ?::vector WHERE content = 'Edital'", vectorOf(0, 1));
+
+        List<Document> chunks = fileChunkIndex.search("Multas", List.of(notice), 5);
+
+        assertThat(chunks).extracting(Document::getText).containsExactly("Anexo I", "Edital");
+        assertThat(PageReference.of(chunks.get(0))).isEqualTo(new PageReference("edital.pdf", "arquivo", 2));
+    }
+
+    @Test
+    void createsChunksOnlyOnce() throws IOException {
+        byte[] content = TestPdf.withPages("Edital");
+
+        uploadedFileService.upload("edital.pdf", content);
+        uploadedFileService.upload("edital.pdf", content);
+
+        assertThat(chunkCount()).isEqualTo(1);
+        verify(embeddingModel, times(1)).embed(anyList());
+    }
+
+    @Test
+    void createsChunksForFileSavedWithoutThem() throws IOException {
+        byte[] content = TestPdf.withPages("Edital");
+        uploadedFileService.upload("edital.pdf", content);
+        jdbcTemplate.update("DELETE FROM uploaded_file_chunks");
+
+        uploadedFileService.upload("edital.pdf", content);
+
+        assertThat(chunkCount()).isEqualTo(1);
+        verify(pdfReader, times(1)).read(any());
+    }
+
+    @Test
+    void deletesChunksWithTheFile() throws IOException {
+        uploadedFileService.upload("edital.pdf", TestPdf.withPages("Edital"));
+
+        jdbcTemplate.update("DELETE FROM uploaded_files");
+
+        assertThat(chunkCount()).isZero();
     }
 
     @Test
@@ -160,6 +243,79 @@ class UploadedFileServiceTest {
 
         assertThat(terms.type()).isEqualTo(UploadedFileType.TERMS_OF_REFERENCE);
         assertThat(terms.bidding()).isNull();
+    }
+
+    @Test
+    void savesTheSignatureDateAndTheCreationDateOfThePdf() throws IOException {
+        Instant creation = Instant.parse("2026-03-20T14:12:40Z");
+
+        UUID notice = uploadedFileService.upload("edital.pdf", TestPdf.createdAt(creation, "Edital", "Linhares-ES, 20 de março de 2026.")).id();
+
+        UploadedFileEntity saved = uploadedFileRepository.findById(notice).orElseThrow();
+        assertThat(saved.getPublishedOn()).isEqualTo(LocalDate.of(2026, 3, 20));
+        assertThat(saved.getPdfCreatedAt()).isEqualTo(creation);
+    }
+
+    @Test
+    void searchesOnlyTheNewestNoticeAndTermsOfEachBidding() throws IOException {
+        UUID retified = uploadNotice("5", "Linhares-ES, 02 de abril de 2026.");
+        UUID original = uploadNotice("5", "Linhares-ES, 20 de março de 2026.");
+        UUID terms = uploadTerms("5", "").id();
+        UUID otherBidding = uploadNotice("9", "Vitória-ES, 10 de março de 2026.");
+        UUID chatId = chatWith(original, retified, terms, otherBidding);
+
+        List<UUID> searchable = uploadedFileService.biddingsInChat(chatId)
+                .stream()
+                .flatMap(bidding -> bidding.fileIds().stream())
+                .toList();
+
+        assertThat(searchable).containsExactlyInAnyOrder(retified, terms, otherBidding);
+    }
+
+    @Test
+    void groupsTheFilesOfTheChatByBidding() throws IOException {
+        UUID notice = uploadNotice("5", "");
+        UUID terms = uploadTerms("5", "").id();
+        when(identificationModel.findDocumentStart(any())).thenReturn(new DocumentStart(0, 0));
+        UUID unidentified = uploadedFileService.upload("anotacoes.pdf", TestPdf.withPages("Anotações")).id();
+        UUID chatId = chatWith(notice, terms, unidentified);
+
+        List<BiddingFiles> biddings = uploadedFileService.biddingsInChat(chatId);
+
+        assertThat(biddings).extracting(BiddingFiles::description)
+                .containsExactlyInAnyOrder("Pregão Eletrônico 5/2026 - Prefeitura de Linhares - Suporte", "Arquivo anotacoes.pdf");
+        assertThat(biddings).filteredOn(bidding -> bidding.bidding() != null)
+                .flatExtracting(BiddingFiles::fileIds)
+                .containsExactlyInAnyOrder(notice, terms);
+    }
+
+    private UUID uploadNotice(String number, String signature) throws IOException {
+        identifyAs(new DocumentStart(1, 0), number, "");
+
+        return uploadedFileService.upload("edital.pdf", TestPdf.withPages("Edital " + number, signature)).id();
+    }
+
+    private UUID chatWith(UUID... files) {
+        UUID chatId = UUID.randomUUID();
+        UUID messageId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO chats (id, title) VALUES (?, 'Pregão')", chatId);
+        jdbcTemplate.update("INSERT INTO messages (id, chat_id, sender, content, sent_at) VALUES (?, ?, 'USER', '', now())", messageId, chatId);
+        Arrays.stream(files)
+                .forEach(file -> jdbcTemplate.update("INSERT INTO message_files (message_id, uploaded_file_id) VALUES (?, ?)", messageId, file));
+
+        return chatId;
+    }
+
+    private int chunkCount() {
+        return jdbcTemplate.queryForObject("SELECT count(*) FROM uploaded_file_chunks", Integer.class);
+    }
+
+    private float[] embeddingOf(float... values) {
+        return Arrays.copyOf(values, 1024);
+    }
+
+    private String vectorOf(float... values) {
+        return Arrays.toString(embeddingOf(values));
     }
 
     private UploadedFileResponse uploadNotice(String number) throws IOException {

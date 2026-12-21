@@ -1,5 +1,6 @@
 package com.chatbot.bula.configs.langfuse;
 
+import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatRequestContext;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.rag.LegalReferences;
@@ -29,7 +30,7 @@ public class LangfuseObservations {
     private final JsonMapper jsonMapper = JsonMapper.builder().build();
 
     @Bean
-    public ObservationFilter langfuseAttributes(LegalReferences legalReferences) {
+    public ObservationFilter langfuseAttributes(LegalReferences legalReferences, AnswerSources answerSources) {
         return context -> {
             if (context instanceof ChatModelObservationContext chat) {
                 describeGeneration(chat);
@@ -48,7 +49,7 @@ public class LangfuseObservations {
             }
 
             if (context instanceof ChatRequestContext chatRequest) {
-                describeChatRequest(chatRequest, legalReferences);
+                describeChatRequest(chatRequest, answerSources);
             }
 
             if (ChatRequestObservation.CLIENT_DISCONNECTED.equals(context.getName())) {
@@ -59,9 +60,9 @@ public class LangfuseObservations {
         };
     }
 
-    private void describeChatRequest(ChatRequestContext chatRequest, LegalReferences legalReferences) {
+    private void describeChatRequest(ChatRequestContext chatRequest, AnswerSources answerSources) {
         chatRequest.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.input", jsonMapper.writeValueAsString(chatRequest.getQuestion())));
-        chatRequest.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.metadata.sources", jsonMapper.writeValueAsString(legalReferences.citations(chatRequest.getDocuments()))));
+        chatRequest.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.metadata.sources", jsonMapper.writeValueAsString(answerSources.of(chatRequest))));
 
         if (!chatRequest.getAnswer().isEmpty()) {
             chatRequest.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.output", jsonMapper.writeValueAsString(chatRequest.getAnswer().toString())));
