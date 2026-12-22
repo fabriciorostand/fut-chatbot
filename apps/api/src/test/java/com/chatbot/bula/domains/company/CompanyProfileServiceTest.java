@@ -52,13 +52,13 @@ class CompanyProfileServiceTest {
 
         assertThat(profile)
                 .startsWith("Data de hoje: 21/12/2026")
-                .contains("Empresa: Aurivale Tecnologia Ltda., CNPJ 47.318.560/0001-52, São Paulo/SP")
+                .contains("Empresa: Teste Tecnologia Ltda., CNPJ 99.999.999/9999-99, São Paulo/SP")
                 .contains("Receita anual: R$ 28.000.000,00")
                 .contains("Microempresa ou empresa de pequeno porte: não")
                 .contains("- Liquidez geral: 1,45")
                 .contains("- Patrimônio líquido: R$ 4.200.000,00")
                 .contains("- 6209-1/00 (principal): Suporte técnico")
-                .contains("- Seguradora Ipeúna S.A. (cliente privado): Desenvolvimento e manutenção de software, 6.000 pontos de função, por 18 meses");
+                .contains("- Seguradora Teste S.A. (cliente privado): Desenvolvimento e manutenção de software, 6.000 pontos de função, por 18 meses");
     }
 
     @Test
