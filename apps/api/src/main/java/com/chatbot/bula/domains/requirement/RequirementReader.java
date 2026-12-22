@@ -1,8 +1,6 @@
 package com.chatbot.bula.domains.requirement;
 
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
-import com.chatbot.bula.domains.uploadedfile.UploadedFilePageEntity;
-import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Component;
@@ -18,23 +16,11 @@ public class RequirementReader {
 
     public ReadRequirements read(List<UploadedFileEntity> files) {
         return requirementsReadingChatClient.prompt()
-                .user(textOf(files))
+                .user(files.stream()
+                        .map(UploadedFileEntity::labeledText)
+                        .collect(Collectors.joining("\n\n")))
                 .call()
                 .entity(ReadRequirements.class);
-    }
-
-    private String textOf(List<UploadedFileEntity> files) {
-        return files.stream()
-                .flatMap(file -> file.getPages()
-                        .stream()
-                        .map(page -> pageOf(file, page)))
-                .collect(Collectors.joining("\n\n"));
-    }
-
-    private String pageOf(UploadedFileEntity file, UploadedFilePageEntity page) {
-        PageReference reference = new PageReference(file.getName(), file.label(), page.getPageNumber());
-
-        return "[" + reference.citation() + "]\n" + page.getContent();
     }
 
 }

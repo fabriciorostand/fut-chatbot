@@ -1,0 +1,13 @@
+{
+  "file": "edital-ciasc-0011-2026.pdf",
+  "clauses": [
+    {"id": "multa-mora", "topics": ["PENALTIES"], "keywords": ["0,5%"], "pages": [31, 99], "description": "Multa de mora de 0,5% ao dia", "risk": "HEAVY"},
+    {"id": "multa-inexecucao-total", "topics": ["PENALTIES"], "keywords": ["30%"], "pages": [31, 99], "description": "Inexecução total: multa de até 30%", "risk": "HEAVY"},
+    {"id": "multa-rescisoria", "topics": ["PENALTIES", "TERMINATION"], "keywords": ["20%"], "pages": [25, 31, 97, 99], "description": "Rescisão motivada pela contratada: multa rescisória de 20% do valor total", "risk": "NORMAL"},
+    {"id": "glosas", "topics": ["SERVICE_LEVELS"], "keywords": ["glosa", "glosas", "redutor", "redutores", "nms"], "pages": [27, 51, 52, 53, 54, 55, 96], "description": "Glosas por não atingir os níveis mínimos de serviço", "risk": "NORMAL"},
+    {"id": "pagamento", "topics": ["PAYMENT"], "keywords": ["ultimo dia util", "mes subsequente"], "pages": [28, 96], "description": "Pagamento no último dia útil do mês seguinte à execução", "risk": null},
+    {"id": "reajuste", "topics": ["ADJUSTMENT"], "keywords": ["irreajustaveis", "12 (doze) meses", "12 meses", "ipca"], "pages": [29, 56, 89, 93], "description": "Preços fixos por 12 meses, depois IPCA", "risk": "NORMAL"},
+    {"id": "inicio-execucao", "topics": ["DEADLINES"], "keywords": ["10 (dez) dias uteis", "10 dias uteis"], "pages": [10, 41], "description": "Reunião de alinhamento para início em até 10 dias úteis após a assinatura", "risk": "NORMAL"},
+    {"id": "substituicao-profissional", "topics": ["DEADLINES", "PENALTIES"], "keywords": ["15 (quinze) dias", "15 dias"], "pages": [52], "description": "Substituir profissional afastado em até 15 dias úteis", "risk": null}
+  ]
+}

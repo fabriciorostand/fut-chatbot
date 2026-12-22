@@ -1,6 +1,7 @@
 package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.domains.bidding.BiddingEntity;
+import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
 import jakarta.persistence.*;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
@@ -13,6 +14,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Entity
 @Table(name = "uploaded_files")
@@ -52,6 +54,9 @@ public class UploadedFileEntity {
     @Column(name = "requirements_read_at")
     private Instant requirementsReadAt;
 
+    @Column(name = "clauses_read_at")
+    private Instant clausesReadAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bidding_id")
     private BiddingEntity bidding;
@@ -74,6 +79,16 @@ public class UploadedFileEntity {
 
     public boolean hasReadRequirements() {
         return requirementsReadAt != null;
+    }
+
+    public boolean hasReadClauses() {
+        return clausesReadAt != null;
+    }
+
+    public String labeledText() {
+        return pages.stream()
+                .map(page -> "[" + new PageReference(name, label(), page.getPageNumber()).citation() + "]\n" + page.getContent())
+                .collect(Collectors.joining("\n\n"));
     }
 
     public String biddingGroup() {

@@ -85,6 +85,8 @@ public class ChatModels {
                         .mutate()
                         .baseUrl(connection.getBaseUrl())
                         .apiKey(connection.getApiKey())
+                        .timeout(connection.getTimeout())
+                        .maxRetries(connection.getMaxRetries())
                         .model(model)
                         .build())
                 .observationRegistry(observationRegistry)

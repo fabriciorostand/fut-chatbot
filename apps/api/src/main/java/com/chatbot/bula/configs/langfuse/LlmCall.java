@@ -21,9 +21,12 @@ public enum LlmCall {
     COMPARE_REQUIREMENTS("comparar-requisitos"),
     ANSWER_COMPLIANCE("responder-se-atende"),
     ANSWER_TEAM("responder-sobre-equipe"),
+    ANSWER_CLAUSES("responder-sobre-clausulas"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo"),
-    READ_WHOLE_FILE("ler-arquivo-inteiro");
+    READ_WHOLE_FILE("ler-arquivo-inteiro"),
+    READ_CLAUSES("ler-clausulas"),
+    EVALUATE_CLAUSES("avaliar-clausulas");
 
     public static final String PARAM = "llm.call";
 

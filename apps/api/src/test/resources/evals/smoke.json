@@ -3,7 +3,8 @@
   "models": { "ollama": ["qwen3:4b-instruct"] },
   "calls": {
     "reading": { "gemini": ["gemini-3.5-flash-lite"] },
-    "compare-requirements": { "gemini": ["gemini-3.5-flash-lite"] }
+    "compare-requirements": { "gemini": ["gemini-3.5-flash-lite"] },
+    "evaluate-clauses": { "gemini": ["gemini-3.5-flash-lite"] }
   },
   "parameters": {},
   "redundancies": []

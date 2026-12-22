@@ -1,0 +1,26 @@
+package com.chatbot.bula.domains.clause;
+
+import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
+import lombok.RequiredArgsConstructor;
+import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.stream.Collectors;
+
+@Component
+@RequiredArgsConstructor
+public class ClauseReader {
+
+    private final ChatClient clausesReadingChatClient;
+
+    public ReadClauses read(List<UploadedFileEntity> files) {
+        return clausesReadingChatClient.prompt()
+                .user(files.stream()
+                        .map(UploadedFileEntity::labeledText)
+                        .collect(Collectors.joining("\n\n")))
+                .call()
+                .entity(ReadClauses.class);
+    }
+
+}

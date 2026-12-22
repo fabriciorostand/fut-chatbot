@@ -7,6 +7,10 @@ import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
+import com.chatbot.bula.domains.clause.ClauseEntity;
+import com.chatbot.bula.domains.clause.ClauseService;
+import com.chatbot.bula.domains.clause.ClauseTopic;
+import com.chatbot.bula.domains.clause.RiskLevel;
 import com.chatbot.bula.domains.company.CompanyProfileService;
 import com.chatbot.bula.domains.compliance.ComplianceService;
 import com.chatbot.bula.domains.compliance.ComplianceSituation;
@@ -122,7 +126,7 @@ import static org.mockito.Mockito.when;
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
         CompanyQuestionAnswerer.class, CompanyProfileService.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
-        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class
+        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class
 })
 class MessageServiceTest {
 
@@ -194,6 +198,12 @@ class MessageServiceTest {
 
     @MockitoBean(name = "teamChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient teamChatClient;
+
+    @MockitoBean(name = "clausesChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient clausesChatClient;
+
+    @MockitoBean
+    private ClauseService clauseService;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -474,6 +484,47 @@ class MessageServiceTest {
     }
 
     @Test
+    void answersTheClausesGroupedByRisk() throws IOException {
+        UUID notice = upload("edital.pdf", "Das sanções", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.CLAUSES_AND_RISKS);
+        when(clauseService.clausesOf(any(BiddingFiles.class))).thenReturn(List.of(
+                clause(ClauseTopic.PAYMENT, "Pagamento em 30 dias.", 28, RiskLevel.NORMAL, "Dentro de 30 dias.", null),
+                clause(ClauseTopic.PENALTIES, "Mora de 0,5% ao dia.", 31, RiskLevel.HEAVY, "Passa de 0,33% ao dia.", "Lei 13.303/2016, art. 83"),
+                clause(ClauseTopic.CONTRACT_GUARANTEE, "Garantia de 10%.", 32, RiskLevel.ILLEGAL_SIGN, "Passa do limite de 5%.", "Lei 13.303/2016, art. 70, § 2º")
+        ));
+        answerClauses("Mora de 0,5% ao dia (edital, p. 31).");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Quais os riscos desse edital?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("Mora de 0,5% ao dia (edital, p. 31).", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 31"), true)
+        );
+        assertThat(clausesParamsSent("illegalClauses")).containsOnly(
+                "- Garantia contratual (edital, p. 32): Garantia de 10%. Motivo: Passa do limite de 5%. Fundamento: Lei 13.303/2016, art. 70, § 2º.");
+        assertThat(clausesParamsSent("heavyClauses")).containsOnly(
+                "- Multas e sanções (edital, p. 31): Mora de 0,5% ao dia. Motivo: Passa de 0,33% ao dia.");
+        assertThat(clausesParamsSent("normalClauses")).containsOnly(
+                "- Prazo de pagamento (edital, p. 28): Pagamento em 30 dias. Motivo: Dentro de 30 dias.");
+        assertThat(clausesParamsSent("absentTopics")).containsOnly(
+                "Glosas e níveis de serviço, Reajuste, Rescisão, Prazos de início e entrega, Responsabilidades e obrigações pesadas");
+    }
+
+    @Test
+    void warnsWhenTheBiddingHasNoRiskyClauses() throws IOException {
+        UUID notice = upload("edital.pdf", "Do objeto", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.CLAUSES_AND_RISKS);
+        when(clauseService.clausesOf(any(BiddingFiles.class))).thenReturn(List.of());
+        nameChat();
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quais os riscos?", Set.of(notice)))))
+                .containsExactly("Não encontrei cláusulas de custo ou risco nos arquivos enviados.", "");
+        verifyNoInteractions(clausesChatClient);
+    }
+
+    @Test
     void remembersFilesSentEarlierInTheChat() throws IOException {
         UUID notice = upload("edital.pdf", "Visita técnica");
         classifyAs(RequestCategory.DOCUMENT_QUESTION);
@@ -714,6 +765,41 @@ class MessageServiceTest {
 
         when(teamChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void answerClauses(String answer) {
+        nameChat();
+
+        when(clausesChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> clausesParamsSent(String name) {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(clausesChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, name))
+                .toList();
+    }
+
+    private ClauseEntity clause(ClauseTopic topic, String description, int page, RiskLevel riskLevel, String reason, String legalBasis) {
+        UploadedFileEntity file = new UploadedFileEntity();
+        file.setName("edital.pdf");
+        file.setType(UploadedFileType.NOTICE);
+        ClauseEntity clause = new ClauseEntity();
+        clause.setUploadedFile(file);
+        clause.setTopic(topic);
+        clause.setDescription(description);
+        clause.setPage(page);
+        clause.setRiskLevel(riskLevel);
+        clause.setRiskReason(reason);
+        clause.setLegalBasis(legalBasis);
+
+        return clause;
     }
 
     @SuppressWarnings("unchecked")

@@ -25,7 +25,8 @@ class EvalMatrixTest {
         assertEquals("qwen3:4b-instruct", config.name());
         assertThat(config.arguments())
                 .contains("--ai.calls.classify-request.provider=ollama", "--ai.calls.classify-request.model=qwen3:4b-instruct")
-                .contains("--ai.calls.read-whole-file.provider=gemini", "--ai.calls.read-whole-file.model=gemini-3.5-flash-lite")
+                .contains("--ai.calls.read-whole-file.provider=gemini", "--ai.calls.read-whole-file.model=gemini-3.5-flash-lite",
+                        "--ai.calls.read-clauses.provider=gemini", "--ai.calls.read-clauses.model=gemini-3.5-flash-lite")
                 .hasSize(LlmCall.values().length * 2);
     }
 
@@ -62,6 +63,7 @@ class EvalMatrixTest {
                         "--ai.calls.answer-requirements.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-compliance.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-team.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-clauses.model=llama-3.1-8b-instant",
                         "--ai.calls.classify-request.model=qwen3:4b-instruct"
                 );
     }

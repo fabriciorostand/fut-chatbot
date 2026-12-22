@@ -1,16 +1,20 @@
 package com.chatbot.bula.configs.ai.model;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.ai.chat.model.ChatModel;
 import org.springframework.ai.model.ollama.autoconfigure.OllamaApiAutoConfiguration;
 import org.springframework.ai.model.ollama.autoconfigure.OllamaEmbeddingAutoConfiguration;
+import org.springframework.ai.openai.OpenAiChatOptions;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.micrometer.observation.autoconfigure.ObservationAutoConfiguration;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Import;
+
+import java.time.Duration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -37,7 +41,19 @@ class ChatModelsTest {
         }
     }
 
-    private ConfigurableApplicationContext start() {
+    @Test
+    void appliesTheTimeoutAndRetriesOfTheProvider() {
+        try (ConfigurableApplicationContext context = start("openrouter.timeout=5m", "openrouter.max-retries=0")) {
+            OpenAiChatOptions options = (OpenAiChatOptions) context.getBean(ChatModels.class)
+                    .of(new LlmCallSettings(AiProvider.OPENROUTER, "google/gemini-3.8-flash", null))
+                    .getOptions();
+
+            assertEquals(Duration.ofMinutes(5), options.getTimeout());
+            assertEquals(0, options.getMaxRetries());
+        }
+    }
+
+    private ConfigurableApplicationContext start(String... properties) {
         return new SpringApplicationBuilder(Models.class)
                 .web(WebApplicationType.NONE)
                 .properties(
@@ -51,6 +67,7 @@ class ChatModelsTest {
                         "spring.ai.anthropic.api-key=test",
                         "spring.ai.google.genai.api-key=test"
                 )
+                .properties(properties)
                 .run();
     }
 

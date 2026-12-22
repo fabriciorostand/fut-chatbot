@@ -14,10 +14,30 @@ public class ReadingConfig {
     @Value("classpath:ai/prompts/requirements-reading.st")
     private Resource requirementsPrompt;
 
+    @Value("classpath:ai/prompts/clauses-reading.st")
+    private Resource clausesPrompt;
+
+    @Value("classpath:ai/prompts/clauses-evaluation.st")
+    private Resource evaluationPrompt;
+
     @Bean
     public ChatClient requirementsReadingChatClient(LlmCallClients llmCallClients) {
         return llmCallClients.builderFor(LlmCall.READ_WHOLE_FILE)
                 .defaultSystem(requirementsPrompt)
+                .build();
+    }
+
+    @Bean
+    public ChatClient clausesReadingChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.READ_CLAUSES)
+                .defaultSystem(clausesPrompt)
+                .build();
+    }
+
+    @Bean
+    public ChatClient clausesEvaluationChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.EVALUATE_CLAUSES)
+                .defaultSystem(evaluationPrompt)
                 .build();
     }
 
