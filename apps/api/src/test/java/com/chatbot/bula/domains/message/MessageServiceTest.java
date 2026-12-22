@@ -3,6 +3,10 @@ package com.chatbot.bula.domains.message;
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.challenge.ChallengeDeadline;
+import com.chatbot.bula.domains.challenge.ChallengeMaterial;
+import com.chatbot.bula.domains.challenge.ChallengePreparer;
+import com.chatbot.bula.domains.challenge.ChallengeType;
 import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
@@ -56,6 +60,7 @@ import com.chatbot.bula.mappers.MessageMapperImpl;
 import com.chatbot.bula.mappers.UploadedFileMapperImpl;
 import com.chatbot.bula.rag.CitationParser;
 import com.chatbot.bula.rag.LegalReferences;
+import com.chatbot.bula.rag.SourceFormatter;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
@@ -65,6 +70,7 @@ import org.mockito.Answers;
 import org.mockito.ArgumentCaptor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.ChatClientResponse;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
@@ -129,7 +135,7 @@ import static org.mockito.Mockito.when;
         CompanyQuestionAnswerer.class, CompanyProfileService.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
         ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
-        InconsistencyAnswerer.class
+        InconsistencyAnswerer.class, ChallengeAnswerer.class, SourceFormatter.class
 })
 class MessageServiceTest {
 
@@ -213,6 +219,15 @@ class MessageServiceTest {
 
     @MockitoBean
     private InconsistencyService inconsistencyService;
+
+    @MockitoBean(name = "challengeDraftingChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient challengeDraftingChatClient;
+
+    @MockitoBean
+    private ChallengePreparer challengePreparer;
+
+    @MockitoBean
+    private ChatMemory chatMemory;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -564,6 +579,28 @@ class MessageServiceTest {
     }
 
     @Test
+    void draftsAPetitionWithThePagesItCites() throws IOException {
+        UUID notice = upload("edital.pdf", "Das multas", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.CHALLENGE);
+        PageReference penalty = new PageReference("edital.pdf", "edital", 31);
+        PageReference deadline = new PageReference("edital.pdf", "edital", 14);
+        when(challengePreparer.prepare(any(BiddingFiles.class), eq("Redija a impugnação"), anyList())).thenReturn(new ChallengeMaterial(
+                ChallengeType.IMPUGNATION, "- Multa de 50% (edital, p. 31)",
+                List.of(new Document("Multa de 50%", penalty.toMetadata())), List.of(),
+                new ChallengeDeadline(null, deadline, "Prazo de 3 dias úteis (edital, p. 14).")));
+        draftChallenge("A multa de 50% é ilegal (edital, p. 31). Prazo: 3 dias úteis (edital, p. 14).");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Redija a impugnação", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("A multa de 50% é ilegal (edital, p. 31). Prazo: 3 dias úteis (edital, p. 14).", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 14", "edital.pdf, p. 31", "Perfil da empresa"), true)
+        );
+    }
+
+    @Test
     void warnsWhenTheBiddingHasNoInconsistencies() throws IOException {
         UUID notice = upload("edital.pdf", "Do objeto", UploadedFileType.NOTICE, biddingOf("05"));
         classifyAs(RequestCategory.INCONSISTENCIES);
@@ -835,6 +872,13 @@ class MessageServiceTest {
                 .filter(Objects::nonNull)
                 .map(consumer -> paramOf(consumer, name))
                 .toList();
+    }
+
+    private void draftChallenge(String answer) {
+        nameChat();
+
+        when(challengeDraftingChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
     }
 
     private void answerInconsistencies(String answer) {

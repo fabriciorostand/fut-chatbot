@@ -13,6 +13,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -30,13 +31,30 @@ public class ClauseService {
 
     @Transactional
     public List<ClauseEntity> clausesOf(BiddingFiles bidding) {
+        readFilesOf(bidding);
+
+        return clauseRepository.findAllByUploadedFileIdInOrderByPosition(bidding.fileIds());
+    }
+
+    @Transactional
+    public List<String> governingLawsOf(BiddingFiles bidding) {
+        List<String> laws = readFilesOf(bidding).stream()
+                .map(UploadedFileEntity::getGoverningLaw)
+                .filter(Objects::nonNull)
+                .distinct()
+                .toList();
+
+        return documentCatalog.named(laws);
+    }
+
+    private List<UploadedFileEntity> readFilesOf(BiddingFiles bidding) {
         List<UploadedFileEntity> files = uploadedFileRepository.findAllById(bidding.fileIds());
 
         if (!files.stream().allMatch(UploadedFileEntity::hasReadClauses)) {
             replace(files, clauseReader.read(files));
         }
 
-        return clauseRepository.findAllByUploadedFileIdInOrderByPosition(bidding.fileIds());
+        return files;
     }
 
     private void replace(List<UploadedFileEntity> files, ReadClauses read) {
@@ -52,7 +70,10 @@ public class ClauseService {
 
         evaluate(clauses, documentCatalog.named(read.governingLaws()));
         clauseRepository.deleteAllByUploadedFileIdIn(fileIds);
-        files.forEach(file -> file.setClausesReadAt(readAt));
+        files.forEach(file -> {
+            file.setClausesReadAt(readAt);
+            file.setGoverningLaw(read.governingLaw());
+        });
         clauseRepository.saveAll(clauses);
     }
 

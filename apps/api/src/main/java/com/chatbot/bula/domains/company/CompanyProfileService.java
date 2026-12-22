@@ -39,6 +39,14 @@ public class CompanyProfileService {
         return describe("Data da conferência: " + date.format(DATE), date);
     }
 
+    @Transactional(readOnly = true)
+    public String identification() {
+        CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
+                .orElseThrow();
+
+        return registrationOf(profile);
+    }
+
     private String describe(String dateLine, LocalDate date) {
         CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
                 .orElseThrow();
@@ -54,14 +62,19 @@ public class CompanyProfileService {
 
     private String identificationOf(CompanyProfileEntity profile) {
         return """
-                Empresa: %s, CNPJ %s, %s/%s
+                Empresa: %s
                 Funcionários: %d
                 Receita anual: %s
                 Regime tributário: %s
                 Microempresa ou empresa de pequeno porte: %s"""
-                .formatted(profile.getLegalName(), cnpjOf(profile.getCnpj()), profile.getCity(), profile.getState(),
+                .formatted(registrationOf(profile),
                         profile.getEmployees(), money(profile.getAnnualRevenue()), profile.getTaxRegime(),
                         profile.getSmallBusiness() ? "sim" : "não");
+    }
+
+    private String registrationOf(CompanyProfileEntity profile) {
+        return "%s, CNPJ %s, %s/%s"
+                .formatted(profile.getLegalName(), cnpjOf(profile.getCnpj()), profile.getCity(), profile.getState());
     }
 
     private String balanceOf(CompanyProfileEntity profile) {

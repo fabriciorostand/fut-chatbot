@@ -62,6 +62,14 @@ public class ClauseEntity {
                 .build();
     }
 
+    public String describe() {
+        String basis = riskLevel == RiskLevel.ILLEGAL_SIGN ? " Fundamento: " + legalBasis + "." : "";
+
+        return "- " + topic.getLabel() + " (" + reference().citation() + "): "
+                + description + " Motivo: " + riskReason
+                + basis;
+    }
+
     public PageReference reference() {
         return new PageReference(uploadedFile.getName(), uploadedFile.label(), page);
     }

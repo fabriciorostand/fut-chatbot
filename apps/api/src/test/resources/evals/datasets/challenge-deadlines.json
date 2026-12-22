@@ -1,0 +1,6 @@
+[
+  { "file": "edital-linhares.pdf", "type": "IMPUGNATION", "businessDays": 3, "pages": [14], "channelKeywords": ["portaldecompraspublicas"] },
+  { "file": "edital-linhares.pdf", "type": "CLARIFICATION", "businessDays": 3, "pages": [1, 14], "channelKeywords": ["portaldecompraspublicas"] },
+  { "file": "edital-ciasc-0011-2026.pdf", "type": "IMPUGNATION", "businessDays": 5, "pages": [3], "channelKeywords": ["licitacao@ciasc", "e-mail", "sistema de pregao"] },
+  { "file": "edital-ciasc-0011-2026.pdf", "type": "CLARIFICATION", "businessDays": 5, "pages": [3], "channelKeywords": ["portal de compras"] }
+]

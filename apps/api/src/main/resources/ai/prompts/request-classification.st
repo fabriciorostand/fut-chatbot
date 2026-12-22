@@ -66,7 +66,8 @@ conceito, cita uma lei ou pergunta o que é permitido em geral.
 Última resposta do assistente: "{previousAnswer}"
 Use essa resposta só quando a mensagem continuar o assunto dela. Se ela trata de lei, a
 continuação é LEGAL; se trata da nossa empresa, é COMPANY_PROFILE; se trata de um edital, é
-DOCUMENT_QUESTION, a não ser que a mensagem peça outra coisa.
+DOCUMENT_QUESTION, a não ser que a mensagem peça outra coisa. Se ela pergunta se deve redigir uma
+petição e a mensagem confirma, é CHALLENGE.
 
 Mensagem: "{question}"
 

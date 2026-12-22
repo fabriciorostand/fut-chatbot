@@ -57,6 +57,9 @@ public class UploadedFileEntity {
     @Column(name = "clauses_read_at")
     private Instant clausesReadAt;
 
+    @Column(name = "governing_law", length = 30)
+    private String governingLaw;
+
     @Column(name = "inconsistencies_read_at")
     private Instant inconsistenciesReadAt;
 

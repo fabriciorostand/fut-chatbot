@@ -689,5 +689,40 @@
     "expected": [
       "LEGAL"
     ]
+  },
+  {
+    "message": "sim",
+    "previousAnswer": "O prazo para impugnação deste edital era até 06/04/2026 e já passou (edital, p. 14). Quer que eu redija a impugnação mesmo assim?",
+    "expected": [
+      "CHALLENGE"
+    ]
+  },
+  {
+    "message": "pode fazer",
+    "previousAnswer": "O prazo para pedir esclarecimento terminou em 24/07/2026 (edital, p. 3). Deseja que eu escreva o pedido mesmo assim?",
+    "expected": [
+      "CHALLENGE"
+    ]
+  },
+  {
+    "message": "quero sim, faz mesmo assim",
+    "previousAnswer": "O prazo para impugnação deste edital era até 06/04/2026 e já passou (edital, p. 14). Quer que eu redija a impugnação mesmo assim?",
+    "expected": [
+      "CHALLENGE"
+    ]
+  },
+  {
+    "message": "não, deixa pra lá",
+    "previousAnswer": "O prazo para impugnação deste edital era até 06/04/2026 e já passou (edital, p. 14). Quer que eu redija a impugnação mesmo assim?",
+    "expected": [
+      "OTHER"
+    ]
+  },
+  {
+    "message": "e quando é a sessão?",
+    "previousAnswer": "O prazo para pedir esclarecimento terminou em 24/07/2026 (edital, p. 3). Deseja que eu escreva o pedido mesmo assim?",
+    "expected": [
+      "DOCUMENT_QUESTION"
+    ]
   }
 ]

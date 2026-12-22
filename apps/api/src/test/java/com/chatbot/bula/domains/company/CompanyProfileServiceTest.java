@@ -86,6 +86,12 @@ class CompanyProfileServiceTest {
                 .contains("validade 08/01/2027, vencida há 1 dia");
     }
 
+    @Test
+    void identifiesTheCompanyWithoutItsFinancialData() {
+        assertThat(serviceOn(LocalDate.of(2026, 12, 21)).identification())
+                .isEqualTo("Teste Tecnologia Ltda., CNPJ 99.999.999/9999-99, São Paulo/SP");
+    }
+
     private String profileOn(LocalDate today) {
         return serviceOn(today).describe();
     }

@@ -60,19 +60,8 @@ public class InconsistencyAnswerer {
 
     private String listOf(List<InconsistencyEntity> inconsistencies) {
         return inconsistencies.stream()
-                .map(this::describe)
+                .map(InconsistencyEntity::describe)
                 .collect(Collectors.joining("\n\n"));
-    }
-
-    private String describe(InconsistencyEntity inconsistency) {
-        String otherSide = inconsistency.hasOtherSide()
-                ? "\n- Outro trecho (" + inconsistency.otherReference().citation() + "): " + inconsistency.getOtherExcerpt()
-                : "";
-
-        return "## " + inconsistency.getDescription() + "\n"
-                + "- Trecho (" + inconsistency.reference().citation() + "): " + inconsistency.getExcerpt()
-                + otherSide + "\n"
-                + "- Efeito na proposta: " + inconsistency.getProposalEffect();
     }
 
 }

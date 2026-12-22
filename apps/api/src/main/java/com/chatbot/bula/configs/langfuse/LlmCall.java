@@ -28,7 +28,10 @@ public enum LlmCall {
     READ_WHOLE_FILE("ler-arquivo-inteiro"),
     READ_CLAUSES("ler-clausulas"),
     READ_INCONSISTENCIES("ler-inconsistencias"),
-    EVALUATE_CLAUSES("avaliar-clausulas");
+    EVALUATE_CLAUSES("avaliar-clausulas"),
+    UNDERSTAND_CHALLENGE("entender-peticao"),
+    READ_CHALLENGE_DEADLINE("ler-prazo-peticao"),
+    DRAFT_CHALLENGE("redigir-peticao");
 
     public static final String PARAM = "llm.call";
 

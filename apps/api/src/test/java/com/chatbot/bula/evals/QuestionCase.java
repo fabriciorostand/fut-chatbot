@@ -2,6 +2,8 @@ package com.chatbot.bula.evals;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.IntStream;
 
 public record QuestionCase(
 
@@ -19,6 +21,13 @@ public record QuestionCase(
         }
 
         return turns.get(turn).files();
+    }
+
+    public boolean usesOnly(Set<String> allowedFiles, List<String> defaultFiles) {
+        return IntStream.range(0, turns.size())
+                .mapToObj(turn -> filesOf(turn, defaultFiles))
+                .flatMap(List::stream)
+                .allMatch(allowedFiles::contains);
     }
 
     public record Turn(String question,

@@ -4,7 +4,6 @@ import com.chatbot.bula.configs.ai.model.LlmCallClients;
 import com.chatbot.bula.configs.langfuse.LlmCall;
 import com.chatbot.bula.domains.uploadedfile.chunk.ChunkFormatter;
 import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkRetriever;
-import com.chatbot.bula.rag.OriginalQuestion;
 import com.chatbot.bula.rag.RetrievalOrderJoiner;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -42,7 +41,6 @@ public class FileQuestionConfig {
     @Bean
     public ChatClient fileQuestionChatClient(LlmCallClients llmCallClients,
                                              ChatMemory chatMemory,
-                                             OriginalQuestion originalQuestion,
                                              CompressionQueryTransformer fileQuestionSubject,
                                              FileChunkRetriever fileChunkRetriever,
                                              RetrievalOrderJoiner retrievalOrderJoiner,
@@ -54,7 +52,7 @@ public class FileQuestionConfig {
                 .build();
 
         RetrievalAugmentationAdvisor ragAdvisor = RetrievalAugmentationAdvisor.builder()
-                .queryTransformers(originalQuestion, fileQuestionSubject)
+                .queryTransformers(fileQuestionSubject)
                 .documentRetriever(fileChunkRetriever)
                 .documentJoiner(retrievalOrderJoiner)
                 .queryAugmenter(queryAugmenter)

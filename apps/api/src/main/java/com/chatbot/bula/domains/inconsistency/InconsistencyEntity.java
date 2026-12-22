@@ -65,6 +65,15 @@ public class InconsistencyEntity {
                 .toList();
     }
 
+    public String describe() {
+        String otherSide = hasOtherSide() ? "\n- Outro trecho (" + otherReference().citation() + "): " + otherExcerpt : "";
+
+        return "## " + description + "\n"
+                + "- Trecho (" + reference().citation() + "): " + excerpt
+                + otherSide + "\n"
+                + "- Efeito na proposta: " + proposalEffect;
+    }
+
     private Document documentOf(String text, PageReference reference) {
         return Document.builder()
                 .text(text)

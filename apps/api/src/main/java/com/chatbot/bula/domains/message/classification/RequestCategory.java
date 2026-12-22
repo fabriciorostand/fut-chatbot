@@ -15,7 +15,7 @@ public enum RequestCategory {
     TEAM("montar a equipe exigida por um certame", true),
     CLAUSES_AND_RISKS("analisar cláusulas e riscos", true),
     INCONSISTENCIES("comparar o edital com o termo de referência", true),
-    CHALLENGE("redigir impugnações, pedidos de esclarecimento e recursos", false),
+    CHALLENGE("redigir impugnações e pedidos de esclarecimento", true),
     COSTS("calcular custos, margem e lances", false),
     RECOMMENDATION("recomendar a participação em um certame", false),
     PAST_RESULTS("consultar resultados e propostas antigas", false),

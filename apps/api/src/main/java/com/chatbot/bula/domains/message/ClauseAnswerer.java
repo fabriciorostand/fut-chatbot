@@ -67,18 +67,10 @@ public class ClauseAnswerer {
     private String listOf(List<ClauseEntity> clauses, RiskLevel riskLevel) {
         String listed = clauses.stream()
                 .filter(clause -> clause.getRiskLevel() == riskLevel)
-                .map(this::describe)
+                .map(ClauseEntity::describe)
                 .collect(Collectors.joining("\n"));
 
         return listed.isEmpty() ? NONE : listed;
-    }
-
-    private String describe(ClauseEntity clause) {
-        String legalBasis = clause.getRiskLevel() == RiskLevel.ILLEGAL_SIGN ? " Fundamento: " + clause.getLegalBasis() + "." : "";
-
-        return "- " + clause.getTopic().getLabel() + " (" + clause.reference().citation() + "): "
-                + clause.getDescription() + " Motivo: " + clause.getRiskReason()
-                + legalBasis;
     }
 
     private String absentTopicsOf(List<ClauseEntity> clauses) {

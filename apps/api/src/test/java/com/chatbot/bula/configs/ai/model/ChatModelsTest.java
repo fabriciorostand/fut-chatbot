@@ -28,7 +28,7 @@ class ChatModelsTest {
             "GROQ, OpenAiChatModel, openai/gpt-oss-120b",
             "OPENROUTER, OpenAiChatModel, google/gemini-3.5-flash-lite",
             "ANTHROPIC, AnthropicChatModel, claude-haiku-5-5",
-            "GEMINI, GoogleGenAiChatModel, gemini-3.5-flash-lite"
+            "GEMINI, WholeTextGeminiChatModel, gemini-3.5-flash-lite"
     })
     void createsTheModelOfTheChosenProvider(AiProvider provider, String chatModel, String model) {
         try (ConfigurableApplicationContext context = start()) {

@@ -31,6 +31,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -75,7 +77,10 @@ class QuestionEval {
 
     private String reportOf(QuestionDataset dataset, EvalConfig config, RestClient restClient, Map<String, UUID> uploaded)
             throws IOException {
-        List<QuestionCase> cases = read("evals/datasets/" + dataset.name() + ".json", new TypeReference<>() {});
+        List<QuestionCase> cases = read("evals/datasets/" + dataset.name() + ".json", new TypeReference<List<QuestionCase>>() {})
+                .stream()
+                .filter(question -> allowedFiles().map(files -> question.usesOnly(files, dataset.defaultFiles())).orElse(true))
+                .toList();
         StringBuilder details = new StringBuilder();
         int approved = 0;
 
@@ -92,6 +97,11 @@ class QuestionEval {
         return "# " + dataset.title() + " · " + config.name() + "\n\n"
                 + "Aprovadas: " + approved + "/" + cases.size() + "\n"
                 + details;
+    }
+
+    private Optional<Set<String>> allowedFiles() {
+        return Optional.ofNullable(System.getProperty("eval.files"))
+                .map(files -> Set.of(files.split(",")));
     }
 
     private UUID upload(RestClient restClient, String fileName) {

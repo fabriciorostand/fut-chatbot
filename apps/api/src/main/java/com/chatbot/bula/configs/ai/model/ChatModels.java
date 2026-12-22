@@ -5,7 +5,7 @@ import io.micrometer.observation.ObservationRegistry;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.anthropic.AnthropicChatModel;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.google.genai.GoogleGenAiChatModel;
+import org.springframework.ai.google.genai.GoogleGenAiChatOptions;
 import org.springframework.ai.model.anthropic.autoconfigure.AnthropicChatProperties;
 import org.springframework.ai.model.anthropic.autoconfigure.AnthropicConnectionProperties;
 import org.springframework.ai.model.google.genai.autoconfigure.chat.GoogleGenAiChatProperties;
@@ -109,14 +109,12 @@ public class ChatModels {
                 .apiKey(geminiConnectionProperties.getApiKey())
                 .build();
 
-        return GoogleGenAiChatModel.builder()
-                .genAiClient(client)
-                .options(geminiChatProperties.toOptions()
-                        .mutate()
-                        .model(model)
-                        .build())
-                .observationRegistry(observationRegistry)
+        GoogleGenAiChatOptions options = geminiChatProperties.toOptions()
+                .mutate()
+                .model(model)
                 .build();
+
+        return new WholeTextGeminiChatModel(client, options, observationRegistry);
     }
 
 }

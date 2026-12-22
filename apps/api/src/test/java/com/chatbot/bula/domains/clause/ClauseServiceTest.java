@@ -145,6 +145,48 @@ class ClauseServiceTest {
     }
 
     @Test
+    void keepsTheGoverningLawInEveryFileOfTheBidding() {
+        UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
+        UploadedFileEntity terms = file("tr.pdf", UploadedFileType.TERMS_OF_REFERENCE);
+        when(clauseReader.read(anyList())).thenReturn(new ReadClauses("13.303/2016", List.of(
+                new ReadClause("edital", ClauseTopic.PAYMENT, "Pagamento em 30 dias.", 28)
+        )));
+
+        clauseService.clausesOf(biddingOf(notice, terms));
+
+        entityManager.flush();
+        entityManager.clear();
+        assertThat(entityManager.find(UploadedFileEntity.class, notice.getId()).getGoverningLaw()).isEqualTo("13.303/2016");
+        assertThat(entityManager.find(UploadedFileEntity.class, terms.getId()).getGoverningLaw()).isEqualTo("13.303/2016");
+    }
+
+    @Test
+    void readsTheClausesToFindTheLawInTheKnowledgeBase() {
+        UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
+        when(clauseReader.read(anyList())).thenReturn(new ReadClauses("13.303/2016", List.of(
+                new ReadClause("edital", ClauseTopic.PAYMENT, "Pagamento em 30 dias.", 28)
+        )));
+        when(documentCatalog.named(List.of("13.303/2016"))).thenReturn(List.of("Lei nº 13.303/2016"));
+
+        clauseService.governingLawsOf(biddingOf(notice));
+
+        assertThat(clauseService.governingLawsOf(biddingOf(notice))).containsExactly("Lei nº 13.303/2016");
+        verify(clauseReader, times(1)).read(anyList());
+    }
+
+    @Test
+    void leavesTheGoverningLawEmptyWhenTheNoticeDoesNotSayIt() {
+        UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
+        when(clauseReader.read(anyList())).thenReturn(new ReadClauses(null, List.of(
+                new ReadClause("edital", ClauseTopic.PAYMENT, "Pagamento em 30 dias.", 28)
+        )));
+
+        clauseService.clausesOf(biddingOf(notice));
+
+        assertThat(notice.getGoverningLaw()).isNull();
+    }
+
+    @Test
     void rejectsAReadingWithAClauseLeftUnevaluated() {
         UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
         when(clauseReader.read(anyList())).thenReturn(new ReadClauses(null, List.of(

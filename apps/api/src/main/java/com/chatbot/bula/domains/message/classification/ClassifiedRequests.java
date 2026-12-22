@@ -61,6 +61,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.INCONSISTENCIES);
     }
 
+    public boolean asksForChallenge() {
+        return categories().contains(RequestCategory.CHALLENGE);
+    }
+
     public boolean asksAboutCompany() {
         return categories().contains(RequestCategory.COMPANY_PROFILE);
     }
