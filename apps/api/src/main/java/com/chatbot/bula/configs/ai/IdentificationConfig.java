@@ -1,5 +1,6 @@
 package com.chatbot.bula.configs.ai;
 
+import com.chatbot.bula.configs.ai.model.LlmCallClients;
 import com.chatbot.bula.configs.langfuse.LlmCall;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.prompt.PromptTemplate;
@@ -27,9 +28,8 @@ public class IdentificationConfig {
     private Resource termsNoticePrompt;
 
     @Bean
-    public ChatClient identificationChatClient(ChatClient.Builder builder) {
-        return builder
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.IDENTIFY_FILE))
+    public ChatClient identificationChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.IDENTIFY_FILE)
                 .build();
     }
 

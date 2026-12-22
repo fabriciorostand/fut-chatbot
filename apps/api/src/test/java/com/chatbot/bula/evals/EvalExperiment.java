@@ -27,6 +27,8 @@ public record EvalExperiment(
         settings.add("fornecedor=" + config.provider());
         settings.add("modelo=" + config.model());
 
+        config.calls().forEach((phase, choice) -> settings.add(phase + "=" + choice.provider() + "/" + choice.model()));
+
         config.properties().forEach((property, value) -> settings.add(property + "=" + value));
 
         return String.join(", ", settings);

@@ -1,0 +1,10 @@
+package com.chatbot.bula.configs.ai.model;
+
+public record LlmCallSettings(
+
+        AiProvider provider,
+        String model,
+        Integer maxTokens
+
+) {
+}

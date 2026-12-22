@@ -1,5 +1,6 @@
 package com.chatbot.bula.configs.ai;
 
+import com.chatbot.bula.configs.ai.model.LlmCallClients;
 import com.chatbot.bula.configs.langfuse.LlmCall;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -16,11 +17,10 @@ public class CompanyQuestionConfig {
     private Resource systemPrompt;
 
     @Bean
-    public ChatClient companyQuestionChatClient(ChatClient.Builder builder, ChatMemory chatMemory) {
-        return builder
+    public ChatClient companyQuestionChatClient(LlmCallClients llmCallClients, ChatMemory chatMemory) {
+        return llmCallClients.builderFor(LlmCall.ANSWER_COMPANY_QUESTION)
                 .defaultSystem(systemPrompt)
                 .defaultAdvisors(advisors -> advisors
-                        .param(LlmCall.PARAM, LlmCall.ANSWER_COMPANY_QUESTION)
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build()))
                 .build();
     }

@@ -1,5 +1,7 @@
 package com.chatbot.bula.configs.ai;
 
+import com.chatbot.bula.configs.ai.model.LlmCallClients;
+import com.chatbot.bula.configs.ai.model.LlmCallProperties;
 import com.chatbot.bula.configs.langfuse.LlmCall;
 import com.chatbot.bula.rag.MultiQueryRetriever;
 import com.chatbot.bula.rag.OriginalQuestion;
@@ -10,7 +12,6 @@ import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
 import org.springframework.ai.chat.memory.repository.jdbc.JdbcChatMemoryRepository;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
@@ -22,7 +23,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.io.Resource;
 
 @Configuration
-@EnableConfigurationProperties({RetrievalProperties.class, TokenLimitProperties.class, FileExcerptProperties.class})
+@EnableConfigurationProperties({LlmCallProperties.class, RetrievalProperties.class, FileExcerptProperties.class})
 public class AiConfig {
 
     @Value("classpath:ai/prompts/system-prompt.st")
@@ -67,7 +68,7 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient chatClient(ChatClient.Builder builder,
+    public ChatClient chatClient(LlmCallClients llmCallClients,
                                  ChatMemory chatMemory,
                                  OriginalQuestion originalQuestion,
                                  CompressionQueryTransformer compressionQueryTransformer,
@@ -87,10 +88,9 @@ public class AiConfig {
                 .queryAugmenter(queryAugmenter)
                 .build();
 
-        return builder
+        return llmCallClients.builderFor(LlmCall.ANSWER_QUESTION)
                 .defaultSystem(systemPrompt)
                 .defaultAdvisors(advisors -> advisors
-                        .param(LlmCall.PARAM, LlmCall.ANSWER_QUESTION)
                         .advisors(
                                 MessageChatMemoryAdvisor.builder(chatMemory).build(),
                                 ragAdvisor
@@ -99,12 +99,11 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient fileChatClient(ChatClient.Builder builder, ChatMemory chatMemory) {
-        return builder
+    public ChatClient fileChatClient(LlmCallClients llmCallClients, ChatMemory chatMemory) {
+        return llmCallClients.builderFor(LlmCall.ANSWER_FILES)
                 .defaultSystem(fileAnswerPrompt)
                 .defaultUser(fileMessagePrompt)
                 .defaultAdvisors(advisors -> advisors
-                        .param(LlmCall.PARAM, LlmCall.ANSWER_FILES)
                         .advisors(MessageChatMemoryAdvisor.builder(chatMemory).build()))
                 .build();
     }
@@ -115,11 +114,8 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient classificationChatClient(ChatClient.Builder builder, TokenLimitProperties tokenLimits) {
-        return builder
-                .defaultOptions(ChatOptions.builder()
-                        .maxTokens(tokenLimits.requestClassification()))
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.CLASSIFY_REQUEST))
+    public ChatClient classificationChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.CLASSIFY_REQUEST)
                 .build();
     }
 
@@ -134,28 +130,16 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient titleChatClient(ChatClient.Builder builder) {
-        return builder
+    public ChatClient titleChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.GENERATE_TITLE)
                 .defaultSystem(titlePrompt)
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.GENERATE_TITLE))
                 .build();
     }
 
     @Bean
-    public ChatClient transformerChatClient(ChatClient.Builder builder, TokenLimitProperties tokenLimits) {
-        return builder
-                .defaultOptions(ChatOptions.builder()
-                        .maxTokens(tokenLimits.queryTransformation()))
-                .build();
-    }
-
-    @Bean
-    public CompressionQueryTransformer compressionQueryTransformer(ChatClient transformerChatClient) {
-        ChatClient.Builder rewriter = transformerChatClient.mutate()
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.REWRITE_QUESTION));
-
+    public CompressionQueryTransformer compressionQueryTransformer(LlmCallClients llmCallClients) {
         return CompressionQueryTransformer.builder()
-                .chatClientBuilder(rewriter)
+                .chatClientBuilder(llmCallClients.builderFor(LlmCall.REWRITE_QUESTION))
                 .promptTemplate(new PromptTemplate(queryRewriterPrompt))
                 .build();
     }
@@ -166,11 +150,14 @@ public class AiConfig {
     }
 
     @Bean
-    public ChatClient referenceChatClient(ChatClient transformerChatClient, TokenLimitProperties tokenLimits) {
-        return transformerChatClient.mutate()
-                .defaultOptions(ChatOptions.builder()
-                        .maxTokens(tokenLimits.referenceExtraction()))
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.EXTRACT_REFERENCES))
+    public ChatClient expansionChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.EXPAND_SEARCH)
+                .build();
+    }
+
+    @Bean
+    public ChatClient referenceChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.EXTRACT_REFERENCES)
                 .build();
     }
 

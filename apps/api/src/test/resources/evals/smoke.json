@@ -1,6 +1,7 @@
 {
   "repetitions": 1,
   "models": { "ollama": ["qwen3:4b-instruct"] },
+  "calls": { "read-whole-file": { "gemini": ["gemini-3.5-flash-lite"] } },
   "parameters": {},
   "redundancies": []
 }

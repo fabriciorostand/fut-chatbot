@@ -9,6 +9,7 @@ public record EvalMatrix(
 
         int repetitions,
         Map<String, List<String>> models,
+        Map<String, Map<String, List<String>>> calls,
         Map<String, Map<String, String>> parameters,
         List<Redundancy> redundancies
 
@@ -22,13 +23,63 @@ public record EvalMatrix(
 
         models.forEach((provider, names) -> {
             for (String model : names) {
-                for (Map<String, String> labels : combinations()) {
-                    configs.add(new EvalConfig(provider, model, labels, valuesOf(labels)));
+                for (Map<String, CallChoice> choices : callCombinations()) {
+                    for (Map<String, String> labels : combinations()) {
+                        configs.add(new EvalConfig(provider, model, choices, labelsOf(choices, labels), valuesOf(labels)));
+                    }
                 }
             }
         });
 
         return configs;
+    }
+
+    private List<Map<String, CallChoice>> callCombinations() {
+        List<Map<String, CallChoice>> combinations = List.of(new LinkedHashMap<>());
+
+        for (Map.Entry<String, Map<String, List<String>>> call : calls.entrySet()) {
+            combinations = expandCall(combinations, call);
+        }
+
+        return combinations;
+    }
+
+    private List<Map<String, CallChoice>> expandCall(List<Map<String, CallChoice>> combinations,
+                                                     Map.Entry<String, Map<String, List<String>>> call) {
+        List<Map<String, CallChoice>> expanded = new ArrayList<>();
+
+        for (Map<String, CallChoice> combination : combinations) {
+            call.getValue().forEach((provider, names) -> {
+                for (String model : names) {
+                    Map<String, CallChoice> next = new LinkedHashMap<>(combination);
+                    next.put(call.getKey(), new CallChoice(provider, model));
+                    expanded.add(next);
+                }
+            });
+        }
+
+        return expanded;
+    }
+
+    private Map<String, String> labelsOf(Map<String, CallChoice> choices, Map<String, String> parameterLabels) {
+        Map<String, String> labels = new LinkedHashMap<>();
+
+        choices.forEach((phase, choice) -> {
+            if (variesModel(phase)) {
+                labels.put(phase, choice.model());
+            }
+        });
+        labels.putAll(parameterLabels);
+
+        return labels;
+    }
+
+    private boolean variesModel(String phase) {
+        return calls.get(phase)
+                .values()
+                .stream()
+                .mapToInt(List::size)
+                .sum() > 1;
     }
 
     private List<Map<String, String>> combinations() {

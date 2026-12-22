@@ -79,6 +79,10 @@ public class EvalReport {
     private String properties() {
         StringBuilder section = new StringBuilder("- Fornecedor: `" + config.provider() + "`\n- Modelo: `" + config.model() + "`\n");
 
+        config.calls()
+                .forEach((phase, choice) -> section.append("- Fase `").append(phase).append("`: `")
+                        .append(choice.provider()).append("` · `").append(choice.model()).append("`\n"));
+
         config.properties()
                 .forEach((property, value) -> section.append("- `").append(property).append("=").append(value).append("`\n"));
 

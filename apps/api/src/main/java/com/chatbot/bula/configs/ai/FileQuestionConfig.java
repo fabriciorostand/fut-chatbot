@@ -1,5 +1,6 @@
 package com.chatbot.bula.configs.ai;
 
+import com.chatbot.bula.configs.ai.model.LlmCallClients;
 import com.chatbot.bula.configs.langfuse.LlmCall;
 import com.chatbot.bula.domains.uploadedfile.chunk.ChunkFormatter;
 import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkRetriever;
@@ -8,7 +9,6 @@ import com.chatbot.bula.rag.RetrievalOrderJoiner;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.prompt.ChatOptions;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.rag.advisor.RetrievalAugmentationAdvisor;
 import org.springframework.ai.rag.generation.augmentation.ContextualQueryAugmenter;
@@ -40,7 +40,7 @@ public class FileQuestionConfig {
     private Resource biddingChoicePrompt;
 
     @Bean
-    public ChatClient fileQuestionChatClient(ChatClient.Builder builder,
+    public ChatClient fileQuestionChatClient(LlmCallClients llmCallClients,
                                              ChatMemory chatMemory,
                                              OriginalQuestion originalQuestion,
                                              CompressionQueryTransformer fileQuestionSubject,
@@ -60,10 +60,9 @@ public class FileQuestionConfig {
                 .queryAugmenter(queryAugmenter)
                 .build();
 
-        return builder
+        return llmCallClients.builderFor(LlmCall.ANSWER_FILE_QUESTION)
                 .defaultSystem(systemPrompt)
                 .defaultAdvisors(advisors -> advisors
-                        .param(LlmCall.PARAM, LlmCall.ANSWER_FILE_QUESTION)
                         .advisors(
                                 MessageChatMemoryAdvisor.builder(chatMemory).build(),
                                 ragAdvisor
@@ -72,12 +71,9 @@ public class FileQuestionConfig {
     }
 
     @Bean
-    public CompressionQueryTransformer fileQuestionSubject(ChatClient transformerChatClient) {
-        ChatClient.Builder subjectFinder = transformerChatClient.mutate()
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.FIND_FILE_SUBJECT));
-
+    public CompressionQueryTransformer fileQuestionSubject(LlmCallClients llmCallClients) {
         return CompressionQueryTransformer.builder()
-                .chatClientBuilder(subjectFinder)
+                .chatClientBuilder(llmCallClients.builderFor(LlmCall.FIND_FILE_SUBJECT))
                 .promptTemplate(new PromptTemplate(subjectPrompt))
                 .build();
     }
@@ -88,11 +84,8 @@ public class FileQuestionConfig {
     }
 
     @Bean
-    public ChatClient biddingMentionChatClient(ChatClient.Builder builder, TokenLimitProperties tokenLimits) {
-        return builder
-                .defaultOptions(ChatOptions.builder()
-                        .maxTokens(tokenLimits.biddingMention()))
-                .defaultAdvisors(advisors -> advisors.param(LlmCall.PARAM, LlmCall.FIND_MENTIONED_BIDDINGS))
+    public ChatClient biddingMentionChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.FIND_MENTIONED_BIDDINGS)
                 .build();
     }
 
