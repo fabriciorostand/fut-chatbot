@@ -16,6 +16,7 @@ public class ChatRequestContext extends Observation.Context {
 
     private String question;
     private String resumedQuestion;
+    private boolean usedCompanyProfile;
     private final StringBuilder answer = new StringBuilder();
     private UUID chatId;
     private List<Document> documents = List.of();

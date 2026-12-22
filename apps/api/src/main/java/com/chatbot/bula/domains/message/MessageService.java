@@ -52,6 +52,7 @@ public class MessageService {
     private final RequestClassifier requestClassifier;
     private final PromptTemplate unavailableRequestTemplate;
     private final FileQuestionAnswerer fileQuestionAnswerer;
+    private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
     public Flux<MessageResponse> sendMessage(UUID chatId, MessageRequest request) {
@@ -165,6 +166,11 @@ public class MessageService {
         if (requests.asksAboutFiles()) {
             String fileQuestion = requests.partAbout(RequestCategory.DOCUMENT_QUESTION, context.getQuestion());
             answers.add(fileQuestionAnswerer.answer(context, fileQuestion, files, previousBiddingIds));
+        }
+
+        if (requests.asksAboutCompany()) {
+            String companyQuestion = requests.partAbout(RequestCategory.COMPANY_PROFILE, context.getQuestion());
+            answers.add(companyQuestionAnswerer.answer(context, companyQuestion));
         }
 
         if (!requests.unavailable().isEmpty()) {

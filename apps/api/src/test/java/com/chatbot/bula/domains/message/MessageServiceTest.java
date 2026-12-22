@@ -7,6 +7,7 @@ import com.chatbot.bula.domains.chat.AnswerSources;
 import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
+import com.chatbot.bula.domains.company.CompanyProfileService;
 import com.chatbot.bula.domains.message.bidding.BiddingChooser;
 import com.chatbot.bula.domains.message.bidding.BiddingMentions;
 import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
@@ -71,6 +72,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -100,7 +102,8 @@ import static org.mockito.Mockito.when;
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
         UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class, SignatureDate.class,
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
-        FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class
+        FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
+        CompanyQuestionAnswerer.class, CompanyProfileService.class
 })
 class MessageServiceTest {
 
@@ -154,6 +157,9 @@ class MessageServiceTest {
 
     @MockitoBean
     private BiddingMentions biddingMentions;
+
+    @MockitoBean(name = "companyQuestionChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient companyQuestionChatClient;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -277,6 +283,37 @@ class MessageServiceTest {
 
         assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quanto cobrar e o que é reajuste?", null))))
                 .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo calcular custos, margem e lances.", "");
+    }
+
+    @Test
+    void answersCompanyQuestionFromTheProfile() {
+        classifyAs(RequestCategory.COMPANY_PROFILE);
+        answerAboutCompany("A certidão municipal está vencida.");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Quais certidões estão vencidas?", null)).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("A certidão municipal está vencida.", List.of(), false),
+                new MessageResponse("", List.of("Perfil da empresa"), true)
+        );
+        verify(companyPrompt()).user("Quais certidões estão vencidas?");
+        verifyNoInteractions(chatClient, fileQuestionChatClient);
+    }
+
+    @Test
+    void answersCompanyPartAfterTheLegalPart() {
+        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
+                new ClassifiedRequest("Nossas certidões estão em dia?", RequestCategory.COMPANY_PROFILE),
+                new ClassifiedRequest("O que diz o art. 63?", RequestCategory.LEGAL)
+        )));
+        answerQuestion("O art. 63 trata da habilitação.");
+        answerAboutCompany("Não, a municipal venceu.");
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("O que diz o art. 63? Nossas certidões estão em dia?", null))))
+                .containsExactly("O art. 63 trata da habilitação.", "\n\n", "Não, a municipal venceu.", "");
+        verify(companyPrompt()).user("Nossas certidões estão em dia?");
     }
 
     @Test
@@ -506,6 +543,18 @@ class MessageServiceTest {
                 .block();
     }
 
+    private ChatClient.ChatClientRequestSpec companyPrompt() {
+        return companyQuestionChatClient.prompt()
+                .system(system -> {});
+    }
+
+    private void answerAboutCompany(String answer) {
+        nameChat();
+
+        when(companyQuestionChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
     private void answerAboutFiles(String answer) {
         nameChat();
 
@@ -562,6 +611,11 @@ class MessageServiceTest {
         @Bean
         ObservationRegistry observationRegistry() {
             return ObservationRegistry.NOOP;
+        }
+
+        @Bean
+        Clock clock() {
+            return Clock.systemDefaultZone();
         }
 
         @Bean

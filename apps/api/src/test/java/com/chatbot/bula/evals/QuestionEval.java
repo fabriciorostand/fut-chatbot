@@ -35,7 +35,12 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Testcontainers
-class FileQuestionEval {
+class QuestionEval {
+
+    private static final List<QuestionDataset> DATASETS = List.of(
+            new QuestionDataset("file-questions", "Perguntas sobre o edital", List.of("edital-linhares.pdf")),
+            new QuestionDataset("company-questions", "Perguntas sobre a empresa", List.of())
+    );
 
     @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(EvalDatabase.PGVECTOR);
@@ -46,39 +51,47 @@ class FileQuestionEval {
     @Test
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        List<FileQuestionCase> cases = read("evals/datasets/file-questions.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
-            String report = runConfig(config, cases);
-            Path file = Path.of("target", "evals", "file-questions-" + config.fileName() + ".md");
-
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, report);
-            System.out.println(report);
+            runConfig(config);
         }
     }
 
-    private String runConfig(EvalConfig config, List<FileQuestionCase> cases) {
+    private void runConfig(EvalConfig config) throws IOException {
         try (ConfigurableApplicationContext context = start(config)) {
             RestClient restClient = restClientOf(context);
             Map<String, UUID> uploaded = new HashMap<>();
-            StringBuilder details = new StringBuilder();
-            int approved = 0;
 
-            for (FileQuestionCase fileQuestion : cases) {
-                List<EvalAnswer> answers = converse(restClient, fileQuestion, uploaded);
+            for (QuestionDataset dataset : DATASETS) {
+                String report = reportOf(dataset, config, restClient, uploaded);
+                Path file = Path.of("target", "evals", dataset.name() + "-" + config.fileName() + ".md");
 
-                if (answers.stream().allMatch(EvalAnswer::passed)) {
-                    approved++;
-                }
+                Files.createDirectories(file.getParent());
+                Files.writeString(file, report);
+                System.out.println(report);
+            }
+        }
+    }
 
-                answers.forEach(answer -> details.append(describe(fileQuestion, answer)));
+    private String reportOf(QuestionDataset dataset, EvalConfig config, RestClient restClient, Map<String, UUID> uploaded)
+            throws IOException {
+        List<QuestionCase> cases = read("evals/datasets/" + dataset.name() + ".json", new TypeReference<>() {});
+        StringBuilder details = new StringBuilder();
+        int approved = 0;
+
+        for (QuestionCase question : cases) {
+            List<EvalAnswer> answers = converse(restClient, question, dataset.defaultFiles(), uploaded);
+
+            if (answers.stream().allMatch(EvalAnswer::passed)) {
+                approved++;
             }
 
-            return "# Perguntas sobre o edital · " + config.name() + "\n\n"
-                    + "Aprovadas: " + approved + "/" + cases.size() + "\n"
-                    + details;
+            answers.forEach(answer -> details.append(describe(question, answer)));
         }
+
+        return "# " + dataset.title() + " · " + config.name() + "\n\n"
+                + "Aprovadas: " + approved + "/" + cases.size() + "\n"
+                + details;
     }
 
     private UUID upload(RestClient restClient, String fileName) {
@@ -94,13 +107,16 @@ class FileQuestionEval {
                 .id();
     }
 
-    private List<EvalAnswer> converse(RestClient restClient, FileQuestionCase fileQuestion, Map<String, UUID> uploaded) {
+    private List<EvalAnswer> converse(RestClient restClient,
+                                      QuestionCase question,
+                                      List<String> defaultFiles,
+                                      Map<String, UUID> uploaded) {
         List<EvalAnswer> answers = new ArrayList<>();
         String path = "/chats/first-message";
 
-        for (int index = 0; index < fileQuestion.turns().size(); index++) {
-            FileQuestionCase.Turn turn = fileQuestion.turns().get(index);
-            List<UUID> fileIds = fileQuestion.filesOf(index)
+        for (int index = 0; index < question.turns().size(); index++) {
+            QuestionCase.Turn turn = question.turns().get(index);
+            List<UUID> fileIds = question.filesOf(index, defaultFiles)
                     .stream()
                     .map(fileName -> uploaded.computeIfAbsent(fileName, name -> upload(restClient, name)))
                     .toList();
@@ -123,7 +139,7 @@ class FileQuestionEval {
         return answers;
     }
 
-    private EvalAnswer answerTo(FileQuestionCase.Turn turn, ResponseEntity<byte[]> response, Duration elapsed) {
+    private EvalAnswer answerTo(QuestionCase.Turn turn, ResponseEntity<byte[]> response, Duration elapsed) {
         List<MessageResponse> messages = new String(response.getBody(), StandardCharsets.UTF_8).lines()
                 .filter(line -> line.startsWith("data:"))
                 .map(line -> jsonMapper.readValue(line.substring("data:".length()), MessageResponse.class))
@@ -137,8 +153,8 @@ class FileQuestionEval {
         return new EvalAnswer(turn.toEvalTurn(), sources, turn.missingPages(sources), List.of(), "", answer, elapsed);
     }
 
-    private String describe(FileQuestionCase fileQuestion, EvalAnswer answer) {
-        return "\n## " + (answer.passed() ? "✔ " : "✘ ") + fileQuestion.id() + ": " + answer.turn().question()
+    private String describe(QuestionCase question, EvalAnswer answer) {
+        return "\n## " + (answer.passed() ? "✔ " : "✘ ") + question.id() + ": " + answer.turn().question()
                 + " (" + answer.elapsed().toSeconds() + "s)\n\n"
                 + answer.answer().strip() + "\n\n"
                 + "Fontes: " + String.join("; ", answer.retrievedSources()) + "\n"

@@ -41,6 +41,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.DOCUMENT_QUESTION);
     }
 
+    public boolean asksAboutCompany() {
+        return categories().contains(RequestCategory.COMPANY_PROFILE);
+    }
+
     public String partAbout(RequestCategory category, String message) {
         if (categories().size() == 1) {
             return message;

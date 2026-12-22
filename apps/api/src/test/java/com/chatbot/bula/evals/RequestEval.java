@@ -62,7 +62,7 @@ class RequestEval {
     }
 
     private List<RequestCase> fileQuestions() throws IOException {
-        List<FileQuestionCase> fileQuestions = read("evals/datasets/file-questions.json", new TypeReference<>() {});
+        List<QuestionCase> fileQuestions = read("evals/datasets/file-questions.json", new TypeReference<>() {});
 
         return fileQuestions.stream()
                 .map(fileQuestion -> fileQuestion.turns().get(0).question())

@@ -13,7 +13,9 @@ Categorias:
   referência ou na minuta do contrato de um certame: datas, horários, valores, prazos, prazo de
   pagamento, quantidades de usuários, equipamentos ou horas, multas previstas, responsáveis,
   página, ou se o edital exige, pede ou permite algo.
-- COMPANY_PROFILE: dados da nossa empresa, como certidões, índices, CNAE e porte.
+- COMPANY_PROFILE: dados da nossa empresa, como certidões e quando vencem, índices, patrimônio,
+  CNAE, porte, funcionários e os atestados que já temos. A validade de uma certidão específica,
+  mesmo sem dizer "nossa", é COMPANY_PROFILE.
 - REQUIREMENTS: se a nossa empresa atende às exigências de um certame, o que falta para se
   habilitar nele, a lista dos documentos de habilitação, e a equipe, os cargos, as certificações
   profissionais ou os atestados que ele pede.
@@ -40,6 +42,8 @@ Exemplos:
 - "Qual o prazo de entrega?" -> DOCUMENT_QUESTION
 - "Como faço para impugnar?" -> LEGAL
 - "Faz a impugnação do item 5" -> CHALLENGE
+- "Temos atestado de suporte a usuários?" -> COMPANY_PROFILE
+- "Quando vence a certidão trabalhista?" -> COMPANY_PROFILE
 - "Aqui está o termo de referência" -> OTHER
 - "Boa tarde, segue o arquivo do edital" -> OTHER
 - "Seguem o edital e o TR" -> OTHER

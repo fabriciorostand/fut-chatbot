@@ -16,6 +16,7 @@ public enum LlmCall {
     FIND_FILE_SUBJECT("identificar-assunto"),
     ANSWER_FILE_QUESTION("responder-sobre-arquivos"),
     FIND_MENTIONED_BIDDINGS("identificar-certame"),
+    ANSWER_COMPANY_QUESTION("responder-sobre-a-empresa"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo");
 

@@ -12,6 +12,8 @@ import java.util.stream.Stream;
 @RequiredArgsConstructor
 public class AnswerSources {
 
+    private static final String COMPANY_PROFILE = "Perfil da empresa";
+
     private final LegalReferences legalReferences;
     private final PageCitations pageCitations;
 
@@ -20,8 +22,10 @@ public class AnswerSources {
         Stream<String> pages = chatRequest.getFileAnswers()
                 .stream()
                 .flatMap(fileAnswer -> pageCitations.sourcesOf(fileAnswer.getText().toString(), fileAnswer.getChunks()).stream());
+        Stream<String> profile = chatRequest.isUsedCompanyProfile() ? Stream.of(COMPANY_PROFILE) : Stream.empty();
 
-        return Stream.concat(norms.stream(), pages)
+        return Stream.of(norms.stream(), pages, profile)
+                .flatMap(sources -> sources)
                 .distinct()
                 .toList();
     }

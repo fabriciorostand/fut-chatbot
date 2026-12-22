@@ -3,21 +3,19 @@ package com.chatbot.bula.evals;
 import java.util.Arrays;
 import java.util.List;
 
-public record FileQuestionCase(
+public record QuestionCase(
 
         String id,
         List<Turn> turns
 
 ) {
 
-    public static final String DEFAULT_FILE = "edital-linhares.pdf";
-
-    public List<String> filesOf(int turn) {
+    public List<String> filesOf(int turn, List<String> defaultFiles) {
         boolean anyTurnSendsFiles = turns.stream()
                 .anyMatch(each -> !each.files().isEmpty());
 
         if (!anyTurnSendsFiles && turn == 0) {
-            return List.of(DEFAULT_FILE);
+            return defaultFiles;
         }
 
         return turns.get(turn).files();

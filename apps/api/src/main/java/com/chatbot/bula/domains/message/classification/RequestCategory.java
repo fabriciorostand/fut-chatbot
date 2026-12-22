@@ -9,7 +9,7 @@ public enum RequestCategory {
 
     LEGAL("responder dúvidas sobre leis e normas", true),
     DOCUMENT_QUESTION("consultar informações do edital ou do termo de referência", true),
-    COMPANY_PROFILE("consultar os dados da empresa", false),
+    COMPANY_PROFILE("consultar os dados da empresa", true),
     REQUIREMENTS("analisar requisitos de habilitação e equipe", false),
     CLAUSES_AND_RISKS("analisar cláusulas e riscos", false),
     INCONSISTENCIES("comparar o edital com o termo de referência", false),
