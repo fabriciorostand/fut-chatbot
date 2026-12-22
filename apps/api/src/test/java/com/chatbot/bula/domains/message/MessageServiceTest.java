@@ -22,6 +22,7 @@ import com.chatbot.bula.domains.compliance.ReadComparisons;
 import com.chatbot.bula.domains.compliance.ReferenceDates;
 import com.chatbot.bula.domains.compliance.RequirementComparer;
 import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
+import com.chatbot.bula.domains.costsheet.BidCalculator;
 import com.chatbot.bula.domains.costsheet.CostSheetDescription;
 import com.chatbot.bula.domains.costsheet.CostSheetReader;
 import com.chatbot.bula.domains.costsheet.CostSheetService;
@@ -99,6 +100,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import reactor.core.publisher.Flux;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
@@ -116,6 +118,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -133,7 +136,7 @@ import static org.mockito.Mockito.when;
 @Import({
         MessageService.class, MessageMapperImpl.class,
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
-        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, CostSheetReader.class, CostSheetService.class, CostSheetDescription.class,
+        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, CostSheetReader.class, CostSheetService.class, BidCalculator.class, CostSheetDescription.class,
         CollectiveAgreementService.class,
         PdfReader.class, SignatureDate.class,
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
@@ -384,6 +387,60 @@ class MessageServiceTest {
                 "  - Atividade técnica de suporte de help desk: piso de R$ 500,00 para 8 horas, salário R$ 12,65 abaixo",
                 "  - Menor função ou atividade administrativa: piso de R$ 360,00 para 8 horas, salário R$ 127,35 acima"
         );
+    }
+
+    @Test
+    void comparesTheBidsWithTheEstimatedValueOfTheNotice() throws IOException {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("O menor lance não cabe no valor estimado.");
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        BiddingEntity bidding = biddingOf("05");
+        bidding.setEstimatedValue(new BigDecimal("72571.00"));
+        entityManager.find(UploadedFileEntity.class, costSheet).setBidding(bidding);
+
+        messageService.sendFirstMessage(new MessageRequest("O preço compensa?", Set.of(costSheet))).stream()
+                .blockLast();
+
+        assertThat(costSheetsSent()).contains("""
+                Lances para todo o contrato:
+                - Menor lance em alocação de mão de obra (lucro mínimo de 7,00%): R$ 82.417,19, R$ 9.846,19 acima do valor estimado
+                - Menor lance em projeto de software (lucro mínimo de 15,00%): R$ 91.052,91, R$ 18.481,91 acima do valor estimado
+                - Ponto de equilíbrio (lucro zero): R$ 76.101,70, R$ 3.530,70 acima do valor estimado
+                - Preço atual da proposta: R$ 91.052,91, R$ 18.481,91 acima do valor estimado
+                - Valor estimado no edital: R$ 72.571,00; nesse preço, prejuízo de R$ 3.225,29 (4,44% do preço)""");
+    }
+
+    @Test
+    void pointsOutTheBidsBelowHalfOfTheEstimatedValue() throws IOException {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("Há indício de preço inexequível.");
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        BiddingEntity bidding = biddingOf("05");
+        bidding.setEstimatedValue(new BigDecimal("180000.00"));
+        entityManager.find(UploadedFileEntity.class, costSheet).setBidding(bidding);
+
+        messageService.sendFirstMessage(new MessageRequest("O preço compensa?", Set.of(costSheet))).stream()
+                .blockLast();
+
+        assertThat(costSheetsSent()).contains(
+                "R$ 82.417,19, R$ 97.582,81 abaixo do valor estimado e abaixo da metade dele",
+                "R$ 91.052,91, R$ 88.947,09 abaixo do valor estimado\n",
+                "nesse preço, lucro de R$ 94.911,10 (52,73% do preço)"
+        );
+    }
+
+    @Test
+    void ignoresTheEstimatedValueOfTheCostSheetWhenComparingTheBids() throws IOException {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("Não dá para concluir se compensa.");
+        UUID costSheet = uploadCostSheet("modelo-planilha-custos.xlsx");
+
+        messageService.sendFirstMessage(new MessageRequest("O preço compensa?", Set.of(costSheet))).stream()
+                .blockLast();
+
+        assertThat(costSheetsSent())
+                .contains("- Preço atual da proposta: R$ 214.086,07\n- Valor estimado no edital: não informado")
+                .doesNotContain("do valor estimado");
     }
 
     @Test
@@ -918,7 +975,7 @@ class MessageServiceTest {
     private void answerCosts(String answer) {
         nameChat();
 
-        when(costsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+        when(costsChatClient.prompt().system(any(Consumer.class)).user(anyString()).tools(any(BidCalculator.class)).toolContext(anyMap()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
     }
 

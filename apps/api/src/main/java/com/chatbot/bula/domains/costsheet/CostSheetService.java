@@ -1,19 +1,23 @@
 package com.chatbot.bula.domains.costsheet;
 
+import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
-import com.chatbot.bula.domains.collectiveagreement.FloorEntity;
+import com.chatbot.bula.domains.company.CompanyProfileService;
+import com.chatbot.bula.domains.company.MinimumProfits;
 import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -22,6 +26,7 @@ public class CostSheetService {
     private final CostSheetRepository costSheetRepository;
     private final CostSheetDescription costSheetDescription;
     private final CollectiveAgreementService collectiveAgreementService;
+    private final CompanyProfileService companyProfileService;
 
     @Transactional
     public void save(CostSheetEntity costSheet, UploadedFileEntity uploadedFile) {
@@ -33,8 +38,26 @@ public class CostSheetService {
     public List<DescribedCostSheet> currentInChat(UUID chatId) {
         return lastOfEachBidding(chatId)
                 .stream()
-                .map(costSheet -> new DescribedCostSheet(costSheet.getUploadedFile(), describeWithFloors(costSheet)))
+                .map(costSheet -> new DescribedCostSheet(costSheet.getUploadedFile(), describeForAnswer(costSheet)))
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public String simulateBid(UUID chatId, BigDecimal bid) {
+        MinimumProfits minimumProfits = companyProfileService.minimumProfits();
+
+        return lastOfEachBidding(chatId)
+                .stream()
+                .map(costSheet -> costSheetDescription.simulationOf(costSheet, bid, minimumProfits, estimatedValueOf(costSheet)))
+                .collect(Collectors.joining("\n\n"));
+    }
+
+    @Transactional(readOnly = true)
+    public String bidWithProfit(UUID chatId, BigDecimal profitRate) {
+        return lastOfEachBidding(chatId)
+                .stream()
+                .map(costSheet -> costSheetDescription.bidWithProfit(costSheet, profitRate, estimatedValueOf(costSheet)))
+                .collect(Collectors.joining("\n\n"));
     }
 
     @Transactional(readOnly = true)
@@ -61,10 +84,17 @@ public class CostSheetService {
         return lastByBidding.values();
     }
 
-    private String describeWithFloors(CostSheetEntity costSheet) {
-        List<FloorEntity> floors = collectiveAgreementService.floorsInForce();
+    private String describeForAnswer(CostSheetEntity costSheet) {
+        return String.join("\n\n",
+                costSheetDescription.of(costSheet),
+                costSheetDescription.bidsOf(costSheet, companyProfileService.minimumProfits(), estimatedValueOf(costSheet)),
+                costSheetDescription.comparedWithFloors(costSheet, collectiveAgreementService.floorsInForce()));
+    }
 
-        return costSheetDescription.of(costSheet) + "\n\n" + costSheetDescription.comparedWithFloors(costSheet, floors);
+    private BigDecimal estimatedValueOf(CostSheetEntity costSheet) {
+        BiddingEntity bidding = costSheet.getUploadedFile().getBidding();
+
+        return bidding == null ? null : bidding.getEstimatedValue();
     }
 
 }

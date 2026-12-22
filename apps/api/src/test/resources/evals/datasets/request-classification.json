@@ -843,5 +843,61 @@
     "expected": [
       "TEAM"
     ]
+  },
+  {
+    "message": "Qual o nosso ponto de equilíbrio nesse pregão?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "o valor estimado cobre os nossos custos?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Até quanto podemos baixar o lance sem ter prejuízo?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "nosso preço compensa?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Qual o menor lance?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Qual o intervalo mínimo entre os lances?",
+    "previousAnswer": "",
+    "expected": [
+      "DOCUMENT_QUESTION"
+    ]
+  },
+  {
+    "message": "E se eu der um lance de R$ 80 mil?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "se baixarmos pra 200 mil ainda sobra alguma coisa?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
   }
 ]

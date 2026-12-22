@@ -4,6 +4,7 @@ import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.configs.time.ClockConfig;
 import com.chatbot.bula.domains.bidding.BiddingService;
 import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
+import com.chatbot.bula.domains.company.CompanyProfileService;
 import com.chatbot.bula.domains.costsheet.CostSheetDescription;
 import com.chatbot.bula.domains.costsheet.CostSheetEntity;
 import com.chatbot.bula.domains.costsheet.CostSheetReader;
@@ -67,7 +68,7 @@ import static org.mockito.Mockito.when;
 @Import({
         UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class, FileIdentifier.class, TermsMatcher.class,
         BiddingService.class, BiddingMapperImpl.class, FileChunkIndex.class, PageSplitter.class, SignatureDate.class,
-        CostSheetReader.class, CostSheetService.class, CostSheetDescription.class, CollectiveAgreementService.class, ClockConfig.class
+        CostSheetReader.class, CostSheetService.class, CostSheetDescription.class, CollectiveAgreementService.class, CompanyProfileService.class, ClockConfig.class
 })
 class UploadedFileServiceTest {
 
@@ -397,6 +398,23 @@ class UploadedFileServiceTest {
 
         sendLater(chatId, first.id(), 2);
         assertThat(costSheetsIn(chatId)).containsExactly(first.id());
+    }
+
+    @Test
+    void simulatesTheBidWithTheCostsOfTheSheet() throws IOException {
+        UploadedFileResponse costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        jdbcTemplate.update("UPDATE biddings SET estimated_value = 72571 WHERE id = ?", costSheet.bidding().id());
+        entityManager.clear();
+        UUID chatId = chatWith(costSheet.id());
+
+        assertThat(costSheetService.simulateBid(chatId, new BigDecimal("80000")))
+                .contains("- Lance simulado para todo o contrato: R$ 80.000,00, R$ 7.429,00 acima do valor estimado")
+                .contains("- Resultado: lucro de R$ 3.561,10 (4,45% do preço)")
+                .contains("- Lucro mínimo: 7,00% em alocação de mão de obra, 15,00% em projeto de software");
+        assertThat(costSheetService.simulateBid(chatId, new BigDecimal("70000")))
+                .contains("- Resultado: prejuízo de R$ 5.573,90 (7,96% do preço)");
+        assertThat(costSheetService.bidWithProfit(chatId, new BigDecimal("0.10")))
+                .contains("- Lance para todo o contrato com lucro de 10,00% do preço: R$ 85.456,55, R$ 12.885,55 acima do valor estimado");
     }
 
     private List<UUID> costSheetsIn(UUID chatId) {

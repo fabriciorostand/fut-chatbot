@@ -62,6 +62,14 @@ class CompanyProfileServiceTest {
     }
 
     @Test
+    void readsTheMinimumProfitsLoadedByTheMigration() {
+        MinimumProfits minimumProfits = serviceOn(LocalDate.of(2026, 12, 21)).minimumProfits();
+
+        assertThat(minimumProfits.staffing()).isEqualByComparingTo("0.07");
+        assertThat(minimumProfits.software()).isEqualByComparingTo("0.15");
+    }
+
+    @Test
     void calculatesTheSituationOfEachCertificate() {
         String profile = profileOn(LocalDate.of(2026, 12, 21));
 

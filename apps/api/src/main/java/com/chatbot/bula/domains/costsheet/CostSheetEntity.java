@@ -95,23 +95,35 @@ public class CostSheetEntity {
     }
 
     public BigDecimal price() {
+        return priceWithProfit(profitRate);
+    }
+
+    public BigDecimal priceWithProfit(BigDecimal rate) {
         BigDecimal costs = directCost().add(administrativeCost());
-        BigDecimal costsShare = BigDecimal.ONE.subtract(taxRate()).subtract(profitRate);
+        BigDecimal costsShare = BigDecimal.ONE.subtract(taxRate()).subtract(rate);
 
         return costs.divide(costsShare, 2, RoundingMode.HALF_UP);
     }
 
     public BigDecimal taxCost() {
-        return price()
-                .multiply(taxRate())
-                .setScale(2, RoundingMode.HALF_UP);
+        return taxCostAt(price());
     }
 
     public BigDecimal profit() {
-        return price()
+        return profitAt(price());
+    }
+
+    public BigDecimal profitAt(BigDecimal price) {
+        return price
                 .subtract(directCost())
                 .subtract(administrativeCost())
-                .subtract(taxCost());
+                .subtract(taxCostAt(price));
+    }
+
+    private BigDecimal taxCostAt(BigDecimal price) {
+        return price
+                .multiply(taxRate())
+                .setScale(2, RoundingMode.HALF_UP);
     }
 
     private BigDecimal taxRate() {

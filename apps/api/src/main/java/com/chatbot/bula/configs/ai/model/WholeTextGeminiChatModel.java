@@ -29,9 +29,14 @@ public class WholeTextGeminiChatModel extends GoogleGenAiChatModel {
                 .filter(this::isAnswer)
                 .map(AssistantMessage::getText)
                 .collect(Collectors.joining());
+        List<AssistantMessage.ToolCall> toolCalls = generations.stream()
+                .map(Generation::getOutput)
+                .flatMap(message -> message.getToolCalls().stream())
+                .toList();
         AssistantMessage whole = AssistantMessage.builder()
                 .content(text)
                 .properties(first.getOutput().getMetadata())
+                .toolCalls(toolCalls)
                 .build();
 
         return List.of(new Generation(whole, first.getMetadata()));

@@ -1,10 +1,12 @@
 package com.chatbot.bula.domains.costsheet;
 
 import com.chatbot.bula.domains.collectiveagreement.FloorEntity;
+import com.chatbot.bula.domains.company.MinimumProfits;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.time.format.DateTimeFormatter;
@@ -40,6 +42,67 @@ public class CostSheetDescription {
                 + linesOf(costSheet.getRoles(), role -> compare(role, floors));
     }
 
+    public String bidsOf(CostSheetEntity costSheet, MinimumProfits minimumProfits, BigDecimal estimatedValue) {
+        return """
+                Lances para todo o contrato:
+                - Menor lance em alocação de mão de obra (lucro mínimo de %s): %s
+                - Menor lance em projeto de software (lucro mínimo de %s): %s
+                - Ponto de equilíbrio (lucro zero): %s
+                - Preço atual da proposta: %s
+                - Valor estimado no edital: %s"""
+                .formatted(percentage(minimumProfits.staffing()), bid(costSheet.priceWithProfit(minimumProfits.staffing()), estimatedValue),
+                        percentage(minimumProfits.software()), bid(costSheet.priceWithProfit(minimumProfits.software()), estimatedValue),
+                        bid(costSheet.priceWithProfit(BigDecimal.ZERO), estimatedValue),
+                        bid(costSheet.price(), estimatedValue),
+                        estimateOf(costSheet, estimatedValue));
+    }
+
+    public String simulationOf(CostSheetEntity costSheet, BigDecimal bid, MinimumProfits minimumProfits, BigDecimal estimatedValue) {
+        return """
+                Certame: %s
+                - Lance simulado para todo o contrato: %s
+                - Resultado: %s
+                - Lucro mínimo: %s em alocação de mão de obra, %s em projeto de software"""
+                .formatted(biddingOf(costSheet.getUploadedFile()), bid(bid, estimatedValue), resultAt(costSheet, bid),
+                        percentage(minimumProfits.staffing()), percentage(minimumProfits.software()));
+    }
+
+    public String bidWithProfit(CostSheetEntity costSheet, BigDecimal profitRate, BigDecimal estimatedValue) {
+        return """
+                Certame: %s
+                - Lance para todo o contrato com lucro de %s do preço: %s"""
+                .formatted(biddingOf(costSheet.getUploadedFile()), percentage(profitRate),
+                        bid(costSheet.priceWithProfit(profitRate), estimatedValue));
+    }
+
+    private String bid(BigDecimal price, BigDecimal estimatedValue) {
+        if (estimatedValue == null) {
+            return money(price);
+        }
+
+        BigDecimal difference = price.subtract(estimatedValue);
+        String position = difference.signum() > 0 ? "acima" : "abaixo";
+        String comparison = difference.signum() == 0 ? "igual ao valor estimado" : money(difference.abs()) + " " + position + " do valor estimado";
+
+        return money(price) + ", " + comparison + (price.multiply(BigDecimal.valueOf(2)).compareTo(estimatedValue) < 0 ? " e abaixo da metade dele" : "");
+    }
+
+    private String estimateOf(CostSheetEntity costSheet, BigDecimal estimatedValue) {
+        if (estimatedValue == null) {
+            return "não informado";
+        }
+
+        return "%s; nesse preço, %s".formatted(money(estimatedValue), resultAt(costSheet, estimatedValue));
+    }
+
+    private String resultAt(CostSheetEntity costSheet, BigDecimal price) {
+        BigDecimal profit = costSheet.profitAt(price);
+        BigDecimal margin = profit.divide(price, 4, RoundingMode.HALF_UP);
+
+        return "%s de %s (%s do preço)"
+                .formatted(profit.signum() < 0 ? "prejuízo" : "lucro", money(profit.abs()), percentage(margin.abs()));
+    }
+
     private String compare(CostSheetRole role, List<FloorEntity> floors) {
         return floors.stream()
                 .map(floor -> "\n  - " + floor.getRole() + ": " + compare(role, floor.salaryFor(role.weeklyHours())))
@@ -59,12 +122,10 @@ public class CostSheetDescription {
                 Planilha de custos: %s
                 Certame: %s
                 Meses de contrato: %d
-                Valor estimado informado na planilha: %s
                 Convenção coletiva: %s
                 Regime tributário: %s
                 Data-base: %s"""
                 .formatted(costSheet.getUploadedFile().getName(), biddingOf(costSheet.getUploadedFile()), costSheet.getContractMonths(),
-                        costSheet.getEstimatedValue() == null ? "não informado" : money(costSheet.getEstimatedValue()),
                         costSheet.getCollectiveAgreement(), costSheet.getTaxRegime(),
                         costSheet.getBaseDate() == null ? "não informada" : costSheet.getBaseDate().format(DATE));
     }

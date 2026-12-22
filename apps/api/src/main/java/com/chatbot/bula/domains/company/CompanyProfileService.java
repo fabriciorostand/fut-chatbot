@@ -47,6 +47,13 @@ public class CompanyProfileService {
         return registrationOf(profile);
     }
 
+    @Transactional(readOnly = true)
+    public MinimumProfits minimumProfits() {
+        return companyProfileRepository.findFirstBy()
+                .map(profile -> new MinimumProfits(profile.getStaffingMinimumProfit(), profile.getSoftwareMinimumProfit()))
+                .orElseThrow();
+    }
+
     private String describe(String dateLine, LocalDate date) {
         CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
                 .orElseThrow();

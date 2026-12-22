@@ -47,6 +47,23 @@ class CostSheetReaderTest {
     }
 
     @Test
+    void calculatesThePriceForEachProfit() throws IOException {
+        CostSheetEntity costSheet = reader.read(contentOf(LINHARES)).costSheet();
+
+        assertThat(costSheet.priceWithProfit(new BigDecimal("0.15"))).isEqualByComparingTo("91052.91");
+        assertThat(costSheet.priceWithProfit(new BigDecimal("0.07"))).isEqualByComparingTo("82417.19");
+        assertThat(costSheet.priceWithProfit(BigDecimal.ZERO)).isEqualByComparingTo("76101.70");
+    }
+
+    @Test
+    void calculatesTheProfitOfAnyPrice() throws IOException {
+        CostSheetEntity costSheet = reader.read(contentOf(LINHARES)).costSheet();
+
+        assertThat(costSheet.profitAt(new BigDecimal("80000"))).isEqualByComparingTo("3561.10");
+        assertThat(costSheet.profitAt(new BigDecimal("72571"))).isEqualByComparingTo("-3225.29");
+    }
+
+    @Test
     void readsTheBiddingAndTheAssumptions() throws IOException {
         CostSheetFile file = reader.read(contentOf(LINHARES));
         BiddingDetails bidding = file.bidding();

@@ -58,4 +58,10 @@ public class CompanyProfileEntity {
     @Column(name = "equity", nullable = false, precision = 15, scale = 2)
     private BigDecimal equity;
 
+    @Column(name = "staffing_minimum_profit", nullable = false, precision = 5, scale = 4)
+    private BigDecimal staffingMinimumProfit;
+
+    @Column(name = "software_minimum_profit", nullable = false, precision = 5, scale = 4)
+    private BigDecimal softwareMinimumProfit;
+
 }
