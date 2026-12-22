@@ -1,0 +1,9 @@
+{
+  "file": "edital-linhares.pdf",
+  "inconsistencies": [
+    { "id": "garantia", "keywords": ["garantia"], "pages": [35, 61], "description": "TR dispensa a garantia (11.1, p. 35) e a minuta exige 3% (18.1, p. 61)" },
+    { "id": "item-repetido", "keywords": ["8.2.4", "repetido", "repete", "duplicado", "dashboard", "dashboards"], "pages": [13, 33], "description": "Item 8.2.4 repete a integração por API no lugar de outro item" },
+    { "id": "numero-por-extenso", "keywords": ["cinquenta"], "pages": [13, 33], "description": "60 (cinquenta) licenças" },
+    { "id": "modalidade", "keywords": ["dispensa"], "pages": [39], "description": "TR chama o certame de dispensa de licitação (19.1)" }
+  ]
+}

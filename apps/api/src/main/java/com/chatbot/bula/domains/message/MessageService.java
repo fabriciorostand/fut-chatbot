@@ -58,6 +58,7 @@ public class MessageService {
     private final ComplianceAnswerer complianceAnswerer;
     private final TeamAnswerer teamAnswerer;
     private final ClauseAnswerer clauseAnswerer;
+    private final InconsistencyAnswerer inconsistencyAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -192,6 +193,11 @@ public class MessageService {
         if (requests.asksAboutClauses()) {
             String clausesQuestion = requests.partAbout(RequestCategory.CLAUSES_AND_RISKS, context.getQuestion());
             answers.add(clauseAnswerer.answer(context, clausesQuestion, files, previousBiddingIds));
+        }
+
+        if (requests.asksAboutInconsistencies()) {
+            String inconsistenciesQuestion = requests.partAbout(RequestCategory.INCONSISTENCIES, context.getQuestion());
+            answers.add(inconsistencyAnswerer.answer(context, inconsistenciesQuestion, files, previousBiddingIds));
         }
 
         if (requests.asksAboutCompany()) {

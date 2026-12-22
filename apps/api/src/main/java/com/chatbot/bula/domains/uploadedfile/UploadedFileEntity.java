@@ -57,6 +57,9 @@ public class UploadedFileEntity {
     @Column(name = "clauses_read_at")
     private Instant clausesReadAt;
 
+    @Column(name = "inconsistencies_read_at")
+    private Instant inconsistenciesReadAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bidding_id")
     private BiddingEntity bidding;
@@ -83,6 +86,10 @@ public class UploadedFileEntity {
 
     public boolean hasReadClauses() {
         return clausesReadAt != null;
+    }
+
+    public boolean hasReadInconsistencies() {
+        return inconsistenciesReadAt != null;
     }
 
     public String labeledText() {

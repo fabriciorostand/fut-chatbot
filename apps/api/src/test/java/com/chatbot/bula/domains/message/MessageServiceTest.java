@@ -17,6 +17,8 @@ import com.chatbot.bula.domains.compliance.ComplianceSituation;
 import com.chatbot.bula.domains.compliance.ReadComparisons;
 import com.chatbot.bula.domains.compliance.ReferenceDates;
 import com.chatbot.bula.domains.compliance.RequirementComparer;
+import com.chatbot.bula.domains.inconsistency.InconsistencyEntity;
+import com.chatbot.bula.domains.inconsistency.InconsistencyService;
 import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
 import com.chatbot.bula.domains.message.bidding.BiddingChooser;
 import com.chatbot.bula.domains.message.bidding.BiddingMentions;
@@ -126,7 +128,8 @@ import static org.mockito.Mockito.when;
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
         CompanyQuestionAnswerer.class, CompanyProfileService.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
-        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class
+        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
+        InconsistencyAnswerer.class
 })
 class MessageServiceTest {
 
@@ -204,6 +207,12 @@ class MessageServiceTest {
 
     @MockitoBean
     private ClauseService clauseService;
+
+    @MockitoBean(name = "inconsistenciesChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient inconsistenciesChatClient;
+
+    @MockitoBean
+    private InconsistencyService inconsistencyService;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -525,6 +534,48 @@ class MessageServiceTest {
     }
 
     @Test
+    void answersTheInconsistenciesWithBothSides() throws IOException {
+        UUID notice = upload("edital.pdf", "Da garantia", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.INCONSISTENCIES);
+        when(inconsistencyService.inconsistenciesOf(any(BiddingFiles.class))).thenReturn(List.of(
+                inconsistency("O TR dispensa a garantia e a minuta exige 3%.", 35, "11.1. Não haverá garantia.", 61, "18.1. Garantia de 3%."),
+                inconsistency("Item 8.2.4 repete o 8.2.3.", 33, "8.2.4. Integração por API.", null, null)
+        ));
+        answerInconsistencies("A garantia diverge (edital, p. 35) (edital, p. 61).");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("O edital e o TR se contradizem?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("A garantia diverge (edital, p. 35) (edital, p. 61).", List.of(), false),
+                new MessageResponse("\n\nVale pedir esclarecimento ao órgão sobre esses pontos antes da sessão.", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 35", "edital.pdf, p. 61"), true)
+        );
+        assertThat(inconsistenciesParamsSent()).containsOnly("""
+                ## O TR dispensa a garantia e a minuta exige 3%.
+                - Trecho (edital, p. 35): 11.1. Não haverá garantia.
+                - Outro trecho (edital, p. 61): 18.1. Garantia de 3%.
+                - Efeito na proposta: Muda o custo da proposta.
+
+                ## Item 8.2.4 repete o 8.2.3.
+                - Trecho (edital, p. 33): 8.2.4. Integração por API.
+                - Efeito na proposta: Muda o custo da proposta.""");
+    }
+
+    @Test
+    void warnsWhenTheBiddingHasNoInconsistencies() throws IOException {
+        UUID notice = upload("edital.pdf", "Do objeto", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.INCONSISTENCIES);
+        when(inconsistencyService.inconsistenciesOf(any(BiddingFiles.class))).thenReturn(List.of());
+        nameChat();
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem contradição?", Set.of(notice)))))
+                .containsExactly("Não encontrei inconsistências que afetem a proposta nos arquivos enviados.", "");
+        verifyNoInteractions(inconsistenciesChatClient);
+    }
+
+    @Test
     void remembersFilesSentEarlierInTheChat() throws IOException {
         UUID notice = upload("edital.pdf", "Visita técnica");
         classifyAs(RequestCategory.DOCUMENT_QUESTION);
@@ -784,6 +835,45 @@ class MessageServiceTest {
                 .filter(Objects::nonNull)
                 .map(consumer -> paramOf(consumer, name))
                 .toList();
+    }
+
+    private void answerInconsistencies(String answer) {
+        nameChat();
+
+        when(inconsistenciesChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> inconsistenciesParamsSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(inconsistenciesChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, "inconsistencies"))
+                .toList();
+    }
+
+    private InconsistencyEntity inconsistency(String description, int page, String excerpt, Integer otherPage, String otherExcerpt) {
+        UploadedFileEntity file = new UploadedFileEntity();
+        file.setName("edital.pdf");
+        file.setType(UploadedFileType.NOTICE);
+        InconsistencyEntity inconsistency = new InconsistencyEntity();
+        inconsistency.setUploadedFile(file);
+        inconsistency.setPage(page);
+        inconsistency.setExcerpt(excerpt);
+        inconsistency.setDescription(description);
+        inconsistency.setProposalEffect("Muda o custo da proposta.");
+
+        if (otherPage != null) {
+            inconsistency.setOtherUploadedFile(file);
+            inconsistency.setOtherPage(otherPage);
+            inconsistency.setOtherExcerpt(otherExcerpt);
+        }
+
+        return inconsistency;
     }
 
     private ClauseEntity clause(ClauseTopic topic, String description, int page, RiskLevel riskLevel, String reason, String legalBasis) {

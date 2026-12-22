@@ -20,6 +20,9 @@ public class ReadingConfig {
     @Value("classpath:ai/prompts/clauses-evaluation.st")
     private Resource evaluationPrompt;
 
+    @Value("classpath:ai/prompts/inconsistencies-reading.st")
+    private Resource inconsistenciesPrompt;
+
     @Bean
     public ChatClient requirementsReadingChatClient(LlmCallClients llmCallClients) {
         return llmCallClients.builderFor(LlmCall.READ_WHOLE_FILE)
@@ -38,6 +41,13 @@ public class ReadingConfig {
     public ChatClient clausesEvaluationChatClient(LlmCallClients llmCallClients) {
         return llmCallClients.builderFor(LlmCall.EVALUATE_CLAUSES)
                 .defaultSystem(evaluationPrompt)
+                .build();
+    }
+
+    @Bean
+    public ChatClient inconsistenciesReadingChatClient(LlmCallClients llmCallClients) {
+        return llmCallClients.builderFor(LlmCall.READ_INCONSISTENCIES)
+                .defaultSystem(inconsistenciesPrompt)
                 .build();
     }
 

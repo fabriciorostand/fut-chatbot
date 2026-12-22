@@ -57,6 +57,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.CLAUSES_AND_RISKS);
     }
 
+    public boolean asksAboutInconsistencies() {
+        return categories().contains(RequestCategory.INCONSISTENCIES);
+    }
+
     public boolean asksAboutCompany() {
         return categories().contains(RequestCategory.COMPANY_PROFILE);
     }

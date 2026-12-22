@@ -30,7 +30,8 @@ public record EvalConfig(
             LlmCall.ANSWER_REQUIREMENTS,
             LlmCall.ANSWER_COMPLIANCE,
             LlmCall.ANSWER_TEAM,
-            LlmCall.ANSWER_CLAUSES
+            LlmCall.ANSWER_CLAUSES,
+            LlmCall.ANSWER_INCONSISTENCIES
     );
 
     public String name() {
@@ -72,7 +73,7 @@ public record EvalConfig(
             return ANSWER;
         }
 
-        if (call == LlmCall.READ_WHOLE_FILE || call == LlmCall.READ_CLAUSES) {
+        if (call == LlmCall.READ_WHOLE_FILE || call == LlmCall.READ_CLAUSES || call == LlmCall.READ_INCONSISTENCIES) {
             return READING;
         }
 
