@@ -55,6 +55,7 @@ public class MessageService {
     private final BiddingAnswers biddingAnswers;
     private final FileQuestionAnswerer fileQuestionAnswerer;
     private final RequirementAnswerer requirementAnswerer;
+    private final ComplianceAnswerer complianceAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -174,6 +175,11 @@ public class MessageService {
         if (requests.asksForRequirements()) {
             String requirementsQuestion = requests.partAbout(RequestCategory.REQUIREMENTS, context.getQuestion());
             answers.add(requirementAnswerer.answer(context, requirementsQuestion, files, previousBiddingIds));
+        }
+
+        if (requests.asksAboutCompliance()) {
+            String complianceQuestion = requests.partAbout(RequestCategory.COMPLIANCE, context.getQuestion());
+            answers.add(complianceAnswerer.answer(context, complianceQuestion, files, previousBiddingIds));
         }
 
         if (requests.asksAboutCompany()) {

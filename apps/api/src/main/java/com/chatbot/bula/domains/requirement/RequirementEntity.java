@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
 import org.hibernate.annotations.UuidGenerator;
+import org.springframework.ai.document.Document;
 
 import java.util.UUID;
 
@@ -46,6 +47,13 @@ public class RequirementEntity {
 
     public PageReference reference() {
         return new PageReference(uploadedFile.getName(), uploadedFile.label(), page);
+    }
+
+    public Document document() {
+        return Document.builder()
+                .text(description)
+                .metadata(reference().toMetadata())
+                .build();
     }
 
 }

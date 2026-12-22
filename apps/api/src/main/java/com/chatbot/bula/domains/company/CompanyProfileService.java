@@ -30,15 +30,25 @@ public class CompanyProfileService {
     @Transactional(readOnly = true)
     public String describe() {
         LocalDate today = LocalDate.now(clock);
+
+        return describe("Data de hoje: " + today.format(DATE), today);
+    }
+
+    @Transactional(readOnly = true)
+    public String describeOn(LocalDate date) {
+        return describe("Data da conferência: " + date.format(DATE), date);
+    }
+
+    private String describe(String dateLine, LocalDate date) {
         CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
                 .orElseThrow();
 
         return String.join("\n\n",
-                "Data de hoje: " + today.format(DATE),
+                dateLine,
                 identificationOf(profile),
                 balanceOf(profile),
                 "CNAEs:\n" + cnaes(),
-                "Certidões:\n" + certificates(today),
+                "Certidões:\n" + certificates(date),
                 "Atestados de capacidade técnica:\n" + attestations());
     }
 
@@ -72,16 +82,16 @@ public class CompanyProfileService {
                 .collect(Collectors.joining("\n"));
     }
 
-    private String certificates(LocalDate today) {
+    private String certificates(LocalDate date) {
         return certificateRepository.findAllByOrderByExpiresOnAsc()
                 .stream()
                 .map(certificate -> "- " + certificate.getName() + " (" + certificate.getIssuer() + "): validade "
-                        + certificate.getExpiresOn().format(DATE) + ", " + situationOf(certificate.getExpiresOn(), today))
+                        + certificate.getExpiresOn().format(DATE) + ", " + situationOf(certificate.getExpiresOn(), date))
                 .collect(Collectors.joining("\n"));
     }
 
-    private String situationOf(LocalDate expiresOn, LocalDate today) {
-        long days = ChronoUnit.DAYS.between(today, expiresOn);
+    private String situationOf(LocalDate expiresOn, LocalDate date) {
+        long days = ChronoUnit.DAYS.between(date, expiresOn);
 
         if (days < 0) {
             return "vencida há " + daysText(-days);

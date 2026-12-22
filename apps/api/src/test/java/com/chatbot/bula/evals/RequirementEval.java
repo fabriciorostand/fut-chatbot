@@ -1,17 +1,25 @@
 package com.chatbot.bula.evals;
 
 import com.chatbot.bula.FutApplication;
+import com.chatbot.bula.domains.compliance.Compliance;
+import com.chatbot.bula.domains.compliance.ComplianceService;
+import com.chatbot.bula.domains.compliance.RequirementComparison;
 import com.chatbot.bula.domains.message.dtos.MessageResponse;
+import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
+import com.chatbot.bula.domains.uploadedfile.UploadedFileRepository;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
@@ -26,8 +34,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -50,6 +61,9 @@ class RequirementEval {
             ORDER BY r.position
             """;
 
+    private static final ZoneId SAO_PAULO = ZoneId.of("America/Sao_Paulo");
+    private static final Clock CONFERENCE_DAY = Clock.fixed(LocalDate.of(2026, 12, 21).atTime(12, 0).atZone(SAO_PAULO).toInstant(), SAO_PAULO);
+
     @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(EvalDatabase.PGVECTOR);
 
@@ -60,13 +74,14 @@ class RequirementEval {
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
         RequirementDataset dataset = read("evals/datasets/requirements.json", new TypeReference<>() {});
+        List<ExpectedCompliance> compliance = read("evals/datasets/compliance.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
-            runConfig(config, dataset);
+            runConfig(config, dataset, compliance);
         }
     }
 
-    private void runConfig(EvalConfig config, RequirementDataset dataset) throws IOException {
+    private void runConfig(EvalConfig config, RequirementDataset dataset, List<ExpectedCompliance> expectedCompliance) throws IOException {
         try (ConfigurableApplicationContext context = start(config)) {
             RestClient restClient = restClientOf(context);
             JdbcTemplate jdbcTemplate = context.getBean(JdbcTemplate.class);
@@ -77,7 +92,9 @@ class RequirementEval {
             String answers = converse(restClient, fileId);
             List<SavedRequirement> saved = jdbcTemplate.query(SAVED_REQUIREMENTS, (row, number) -> new SavedRequirement(
                     row.getString("category"), row.getString("description"), row.getInt("page"), row.getString("type")));
-            String report = "# Requisitos · " + config.name() + "\n\n" + reportOf(dataset, saved) + answers;
+            Compliance compliance = complianceOf(context, fileId);
+            String report = "# Requisitos · " + config.name() + "\n\n" + reportOf(dataset, saved)
+                    + complianceReportOf(expectedCompliance, compliance) + answers;
             Path file = Path.of("target", "evals", "requirements-" + config.fileName() + ".md");
 
             Files.createDirectories(file.getParent());
@@ -124,6 +141,38 @@ class RequirementEval {
                 + section("Lista gravada", saved.stream()
                 .map(requirement -> requirement.category() + " · " + requirement.description() + " (p. " + requirement.page() + ")")
                 .toList());
+    }
+
+    private Compliance complianceOf(ConfigurableApplicationContext context, UUID fileId) {
+        UploadedFileRepository uploadedFileRepository = context.getBean(UploadedFileRepository.class);
+        BiddingFiles bidding = new TransactionTemplate(context.getBean(PlatformTransactionManager.class))
+                .execute(status -> BiddingFiles.of(List.of(uploadedFileRepository.findById(fileId).orElseThrow())));
+
+        return context.getBean(ComplianceService.class).complianceOf(bidding);
+    }
+
+    private String complianceReportOf(List<ExpectedCompliance> expected, Compliance compliance) {
+        List<String> right = new ArrayList<>();
+        List<String> wrong = new ArrayList<>();
+        List<String> outside = new ArrayList<>();
+
+        for (RequirementComparison comparison : compliance.comparisons()) {
+            String line = comparison.situation() + " · " + comparison.requirement().getDescription() + " · " + comparison.reason();
+            expected.stream()
+                    .filter(rule -> rule.describes(comparison))
+                    .findFirst()
+                    .ifPresentOrElse(
+                            rule -> (rule.accepts(comparison) ? right : wrong).add(rule.id() + ": " + line
+                                    + (rule.accepts(comparison) ? "" : " (esperado " + rule.situations() + ")")),
+                            () -> outside.add(line));
+        }
+
+        return "\n# Conferência com o perfil\n\n"
+                + compliance.referenceDate().note() + "\n\n"
+                + "Situação certa: " + right.size() + "/" + (right.size() + wrong.size()) + "\n"
+                + section("Situação errada", wrong)
+                + section("Fora do gabarito (conferir)", outside)
+                + section("Situação certa", right);
     }
 
     private String section(String title, List<String> lines) {
@@ -198,6 +247,8 @@ class RequirementEval {
         arguments.add("--server.port=0");
 
         return new SpringApplicationBuilder(FutApplication.class)
+                .initializers(context -> ((GenericApplicationContext) context)
+                        .registerBean("conferenceDayClock", Clock.class, () -> CONFERENCE_DAY, bean -> bean.setPrimary(true)))
                 .web(WebApplicationType.SERVLET)
                 .profiles("eval")
                 .run(arguments.toArray(String[]::new));

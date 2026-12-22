@@ -53,10 +53,7 @@ public class RequirementAnswerer {
 
     private List<Document> documentsOf(List<RequirementEntity> requirements) {
         return requirements.stream()
-                .map(requirement -> Document.builder()
-                        .text(requirement.getDescription())
-                        .metadata(requirement.reference().toMetadata())
-                        .build())
+                .map(RequirementEntity::document)
                 .toList();
     }
 

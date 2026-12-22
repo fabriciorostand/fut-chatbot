@@ -66,7 +66,7 @@
     "message": "A gente atende os requisitos de habilitação?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS"
+      "COMPLIANCE"
     ]
   },
   {
@@ -87,7 +87,7 @@
     "message": "nossos atestados servem pra esse?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS"
+      "COMPLIANCE"
     ]
   },
   {
@@ -356,7 +356,7 @@
     "message": "falta algum documento pra gente se habilitar nesse certame?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS"
+      "COMPLIANCE"
     ]
   },
   {
@@ -468,7 +468,7 @@
     "message": "nosso balanço atende esse edital e vale a pena entrar?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS",
+      "COMPLIANCE",
       "RECOMMENDATION"
     ]
   },

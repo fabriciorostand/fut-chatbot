@@ -18,6 +18,8 @@ public enum LlmCall {
     FIND_MENTIONED_BIDDINGS("identificar-certame"),
     ANSWER_COMPANY_QUESTION("responder-sobre-a-empresa"),
     ANSWER_REQUIREMENTS("responder-sobre-requisitos"),
+    COMPARE_REQUIREMENTS("comparar-requisitos"),
+    ANSWER_COMPLIANCE("responder-se-atende"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo"),
     READ_WHOLE_FILE("ler-arquivo-inteiro");

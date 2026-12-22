@@ -46,4 +46,16 @@ public class ProviderPropertiesConfig {
         return new OpenAiChatProperties();
     }
 
+    @Bean
+    @ConfigurationProperties(prefix = "openrouter")
+    public OpenAiCommonProperties openRouterProperties() {
+        return new OpenAiCommonProperties();
+    }
+
+    @Bean
+    @ConfigurationProperties(prefix = "openrouter.chat")
+    public OpenAiChatProperties openRouterChatProperties() {
+        return new OpenAiChatProperties();
+    }
+
 }

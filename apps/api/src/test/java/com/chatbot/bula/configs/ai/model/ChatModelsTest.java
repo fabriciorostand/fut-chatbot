@@ -22,6 +22,7 @@ class ChatModelsTest {
             "OLLAMA, OllamaChatModel, gemma3:4b",
             "OPENAI, OpenAiChatModel, gpt-6-luna",
             "GROQ, OpenAiChatModel, openai/gpt-oss-120b",
+            "OPENROUTER, OpenAiChatModel, google/gemini-3.5-flash-lite",
             "ANTHROPIC, AnthropicChatModel, claude-haiku-5-5",
             "GEMINI, GoogleGenAiChatModel, gemini-3.5-flash-lite"
     })
@@ -45,6 +46,8 @@ class ChatModelsTest {
                         "spring.ai.openai.api-key=test",
                         "groq.api-key=test",
                         "groq.base-url=https://api.groq.com/openai/v1",
+                        "openrouter.api-key=test",
+                        "openrouter.base-url=https://openrouter.ai/api/v1",
                         "spring.ai.anthropic.api-key=test",
                         "spring.ai.google.genai.api-key=test"
                 )

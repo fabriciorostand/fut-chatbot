@@ -16,9 +16,10 @@ Categorias:
 - COMPANY_PROFILE: dados da nossa empresa, como certidões e quando vencem, índices, patrimônio,
   CNAE, porte, funcionários e os atestados que já temos. A validade de uma certidão específica,
   mesmo sem dizer "nossa", é COMPANY_PROFILE.
-- REQUIREMENTS: se a nossa empresa atende às exigências de um certame, o que falta para se
-  habilitar nele, a lista dos documentos de habilitação e das condições de participação, e a
-  equipe, os cargos, as certificações profissionais ou os atestados que ele pede.
+- REQUIREMENTS: a lista dos documentos de habilitação e das condições de participação de um
+  certame, e a equipe, os cargos, as certificações profissionais ou os atestados que ele pede.
+- COMPLIANCE: se a nossa empresa atende às exigências de um certame, o que falta para se habilitar
+  nele, ou se as nossas certidões, atestados, balanço ou índices servem para ele.
 - CLAUSES_AND_RISKS: analisar ou avaliar cláusulas, penalidades ou riscos de um edital ou contrato
   do certame, dizendo se são pesados, abusivos ou perigosos.
 - INCONSISTENCIES: conferir se o edital e o termo de referência do certame se contradizem.
@@ -44,6 +45,7 @@ Exemplos:
 - "Faz a impugnação do item 5" -> CHALLENGE
 - "Temos atestado de suporte a usuários?" -> COMPANY_PROFILE
 - "Quando vence a certidão trabalhista?" -> COMPANY_PROFILE
+- "Nossa certidão municipal serve para esse pregão?" -> COMPLIANCE
 - "Aqui está o termo de referência" -> OTHER
 - "Boa tarde, segue o arquivo do edital" -> OTHER
 - "Seguem o edital e o TR" -> OTHER

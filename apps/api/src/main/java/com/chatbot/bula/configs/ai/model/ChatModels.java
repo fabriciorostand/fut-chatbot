@@ -38,6 +38,8 @@ public class ChatModels {
     private final OpenAiChatProperties openAiChatProperties;
     private final OpenAiCommonProperties groqProperties;
     private final OpenAiChatProperties groqChatProperties;
+    private final OpenAiCommonProperties openRouterProperties;
+    private final OpenAiChatProperties openRouterChatProperties;
     private final AnthropicConnectionProperties anthropicConnectionProperties;
     private final AnthropicChatProperties anthropicChatProperties;
     private final GoogleGenAiConnectionProperties geminiConnectionProperties;
@@ -52,6 +54,7 @@ public class ChatModels {
             case OLLAMA -> ollama(settings.model());
             case OPENAI -> openAi(openAiProperties, openAiChatProperties, settings.model());
             case GROQ -> openAi(groqProperties, groqChatProperties, settings.model());
+            case OPENROUTER -> openAi(openRouterProperties, openRouterChatProperties, settings.model());
             case ANTHROPIC -> anthropic(settings.model());
             case GEMINI -> gemini(settings.model());
         };

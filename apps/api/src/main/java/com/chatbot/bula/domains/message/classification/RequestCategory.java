@@ -11,6 +11,7 @@ public enum RequestCategory {
     DOCUMENT_QUESTION("consultar informações do edital ou do termo de referência", true),
     COMPANY_PROFILE("consultar os dados da empresa", true),
     REQUIREMENTS("analisar requisitos de habilitação e equipe", true),
+    COMPLIANCE("conferir se a empresa atende aos requisitos de um certame", true),
     CLAUSES_AND_RISKS("analisar cláusulas e riscos", false),
     INCONSISTENCIES("comparar o edital com o termo de referência", false),
     CHALLENGE("redigir impugnações, pedidos de esclarecimento e recursos", false),

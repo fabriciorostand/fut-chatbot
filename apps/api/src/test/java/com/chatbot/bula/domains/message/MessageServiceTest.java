@@ -8,6 +8,11 @@ import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
 import com.chatbot.bula.domains.company.CompanyProfileService;
+import com.chatbot.bula.domains.compliance.ComplianceService;
+import com.chatbot.bula.domains.compliance.ComplianceSituation;
+import com.chatbot.bula.domains.compliance.ReadComparisons;
+import com.chatbot.bula.domains.compliance.ReferenceDates;
+import com.chatbot.bula.domains.compliance.RequirementComparer;
 import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
 import com.chatbot.bula.domains.message.bidding.BiddingChooser;
 import com.chatbot.bula.domains.message.bidding.BiddingMentions;
@@ -78,6 +83,8 @@ import reactor.core.publisher.Flux;
 
 import java.io.IOException;
 import java.time.Clock;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -93,6 +100,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
@@ -112,7 +120,8 @@ import static org.mockito.Mockito.when;
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
         CompanyQuestionAnswerer.class, CompanyProfileService.class,
-        BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class
+        BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
+        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class
 })
 class MessageServiceTest {
 
@@ -175,6 +184,12 @@ class MessageServiceTest {
 
     @MockitoBean
     private RequirementReader requirementReader;
+
+    @MockitoBean(name = "complianceChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient complianceChatClient;
+
+    @MockitoBean
+    private RequirementComparer requirementComparer;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -378,6 +393,43 @@ class MessageServiceTest {
                 - Atestado de 60 licenças. (edital, p. 13)""");
         verify(requirementReader, times(1)).read(anyList());
         verifyNoInteractions(chatClient, fileQuestionChatClient);
+    }
+
+    @Test
+    void answersWhetherTheCompanyMeetsTheRequirements() throws IOException {
+        UUID notice = upload("edital.pdf", "Habilitação", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.COMPLIANCE);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
+                new ReadRequirements.ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com a Fazenda Municipal.", 12),
+                new ReadRequirements.ReadRequirement("edital", RequirementCategory.DECLARATIONS, "Declaração de que não emprega menor.", 3)
+        )));
+        when(requirementComparer.compare(anyString(), anyString(), anyList())).thenReturn(new ReadComparisons(List.of(
+                new ReadComparisons.ReadComparison(1, ComplianceSituation.RESOLVABLE, "A certidão municipal venceu.")
+        )));
+        answerCompliance("A certidão municipal venceu (edital, p. 12).");
+        String today = LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"));
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Atendemos?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("O certame não informa a data da sessão. Conferi a validade das certidões com a data de hoje, "
+                        + today + ".\n\n", List.of(), false),
+                new MessageResponse("A certidão municipal venceu (edital, p. 12).", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 12"), true)
+        );
+        assertThat(complianceParamsSent("conference")).containsOnly("""
+                ## Contagem
+                - Pendência resolvível: 1
+                - Só declarar ou não se aplica: 1
+
+                ## Pendência resolvível
+                - Regularidade com a Fazenda Municipal. Motivo: A certidão municipal venceu. (edital, p. 12)""");
+        assertThat(complianceParamsSent("renewal")).containsOnly("Em cada certidão vencida, diga que ela precisa ser renovada.");
+        verify(requirementComparer).compare(anyString(),
+                argThat(profile -> profile.startsWith("Data da conferência: " + today)),
+                argThat(requirements -> requirements.size() == 1));
     }
 
     @Test
@@ -607,6 +659,34 @@ class MessageServiceTest {
 
         when(requirementsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void answerCompliance(String answer) {
+        nameChat();
+
+        when(complianceChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> complianceParamsSent(String name) {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(complianceChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, name))
+                .toList();
+    }
+
+    private Object paramOf(Consumer<ChatClient.PromptSystemSpec> system, String name) {
+        ChatClient.PromptSystemSpec spec = mock(ChatClient.PromptSystemSpec.class, Answers.RETURNS_SELF);
+        ArgumentCaptor<Object> value = ArgumentCaptor.forClass(Object.class);
+        system.accept(spec);
+        verify(spec).param(eq(name), value.capture());
+
+        return value.getValue();
     }
 
     @SuppressWarnings("unchecked")

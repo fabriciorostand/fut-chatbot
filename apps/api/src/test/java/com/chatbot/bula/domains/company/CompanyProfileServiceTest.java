@@ -77,12 +77,24 @@ class CompanyProfileServiceTest {
         assertThat(profileOn(LocalDate.of(2027, 1, 9))).contains("validade 08/01/2027, vencida há 1 dia");
     }
 
-    private String profileOn(LocalDate today) {
-        Clock clock = Clock.fixed(today.atStartOfDay(SAO_PAULO).toInstant(), SAO_PAULO);
-        CompanyProfileService service = new CompanyProfileService(companyProfileRepository, cnaeRepository, certificateRepository,
-                attestationRepository, clock);
+    @Test
+    void describesTheCertificatesOnTheConferenceDate() {
+        String profile = serviceOn(LocalDate.of(2026, 12, 21)).describeOn(LocalDate.of(2027, 1, 9));
 
-        return service.describe();
+        assertThat(profile)
+                .startsWith("Data da conferência: 09/01/2027")
+                .contains("validade 08/01/2027, vencida há 1 dia");
+    }
+
+    private String profileOn(LocalDate today) {
+        return serviceOn(today).describe();
+    }
+
+    private CompanyProfileService serviceOn(LocalDate today) {
+        Clock clock = Clock.fixed(today.atStartOfDay(SAO_PAULO).toInstant(), SAO_PAULO);
+
+        return new CompanyProfileService(companyProfileRepository, cnaeRepository, certificateRepository,
+                attestationRepository, clock);
     }
 
 }
