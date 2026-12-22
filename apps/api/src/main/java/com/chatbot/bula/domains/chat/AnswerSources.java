@@ -24,7 +24,11 @@ public class AnswerSources {
                 .flatMap(fileAnswer -> pageCitations.sourcesOf(fileAnswer.getText().toString(), fileAnswer.getChunks()).stream());
         Stream<String> profile = chatRequest.isUsedCompanyProfile() ? Stream.of(COMPANY_PROFILE) : Stream.empty();
 
-        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), profile)
+        Stream<String> collectiveAgreement = Stream.ofNullable(chatRequest.getCollectiveAgreement())
+                .filter(name -> chatRequest.getAnswer().indexOf(name) >= 0)
+                .map(name -> "Convenção coletiva " + name);
+
+        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), collectiveAgreement, profile)
                 .flatMap(sources -> sources)
                 .distinct()
                 .toList();

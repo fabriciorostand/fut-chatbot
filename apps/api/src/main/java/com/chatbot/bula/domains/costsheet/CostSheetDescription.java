@@ -1,5 +1,6 @@
 package com.chatbot.bula.domains.costsheet;
 
+import com.chatbot.bula.domains.collectiveagreement.FloorEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import org.springframework.stereotype.Component;
 
@@ -27,6 +28,30 @@ public class CostSheetDescription {
                 "Mão de obra:\n" + linesOf(costSheet.getRoles(), role -> describe(role, months)),
                 "Outros custos:\n" + linesOf(costSheet.getItems(), item -> describe(item, months)),
                 "Impostos sobre o preço:\n" + linesOf(costSheet.getTaxes(), tax -> tax.name() + ": " + percentage(tax.rate())));
+    }
+
+    public String teamOf(CostSheetEntity costSheet) {
+        return linesOf(costSheet.getRoles(), role -> "%s: quantidade %d, jornada de %d horas por semana"
+                .formatted(role.name(), role.quantity(), role.weeklyHours()));
+    }
+
+    public String comparedWithFloors(CostSheetEntity costSheet, List<FloorEntity> floors) {
+        return "Salários comparados com cada piso da convenção, na jornada do cargo:\n"
+                + linesOf(costSheet.getRoles(), role -> compare(role, floors));
+    }
+
+    private String compare(CostSheetRole role, List<FloorEntity> floors) {
+        return floors.stream()
+                .map(floor -> "\n  - " + floor.getRole() + ": " + compare(role, floor.salaryFor(role.weeklyHours())))
+                .collect(Collectors.joining("", role.name() + ", salário " + money(role.salary()) + ":", ""));
+    }
+
+    private String compare(CostSheetRole role, BigDecimal floorSalary) {
+        BigDecimal difference = role.salary().subtract(floorSalary);
+        String position = difference.signum() < 0 ? "abaixo" : "acima";
+        String comparison = difference.signum() == 0 ? "salário igual ao piso" : "salário " + money(difference.abs()) + " " + position;
+
+        return "piso de %s para %d horas, %s".formatted(money(floorSalary), role.weeklyHours(), comparison);
     }
 
     private String headerOf(CostSheetEntity costSheet) {
@@ -70,8 +95,8 @@ public class CostSheetDescription {
     }
 
     private String describe(CostSheetRole role, int months) {
-        return "%s: quantidade %d, salário %s, adicionais %s, encargos %s, benefícios %s, rescisão %s, reposição %s, custo por posto ao mês %s, total no contrato %s"
-                .formatted(role.name(), role.quantity(), money(role.salary()), money(role.allowances()), percentage(role.chargesRate()),
+        return "%s: quantidade %d, jornada de %d horas por semana, salário %s, adicionais %s, encargos %s, benefícios por posto ao mês %s, rescisão %s, reposição %s, custo por posto ao mês %s, total no contrato %s"
+                .formatted(role.name(), role.quantity(), role.weeklyHours(), money(role.salary()), money(role.allowances()), percentage(role.chargesRate()),
                         money(role.benefits()), percentage(role.severanceRate()), percentage(role.replacementRate()),
                         money(role.monthlyCost()), money(role.totalCost(months)));
     }

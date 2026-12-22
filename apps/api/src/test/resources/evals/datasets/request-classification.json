@@ -759,5 +759,89 @@
     "expected": [
       "COSTS"
     ]
+  },
+  {
+    "message": "o salário do analista tá dentro do piso?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Algum salário da nossa planilha está abaixo da convenção?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Quanto é o vale-refeição da convenção coletiva?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Os salários da nossa planilha respeitam a convenção coletiva?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Algum salário está abaixo do piso?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "os benefícios que colocamos na planilha cobrem o vale-refeição?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Qual o piso de um técnico de suporte?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Qual a jornada do analista na nossa planilha?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Falta algum cargo na nossa planilha?",
+    "previousAnswer": "",
+    "expected": [
+      "TEAM"
+    ]
+  },
+  {
+    "message": "A nossa planilha cobre todos os cargos que o edital exige?",
+    "previousAnswer": "",
+    "expected": [
+      "TEAM"
+    ]
+  },
+  {
+    "message": "tá faltando alguém da equipe na planilha de custos?",
+    "previousAnswer": "",
+    "expected": [
+      "TEAM"
+    ]
+  },
+  {
+    "message": "Nossa planilha tem a equipe que o pregão pede?",
+    "previousAnswer": "",
+    "expected": [
+      "TEAM"
+    ]
   }
 ]

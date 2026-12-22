@@ -21,6 +21,7 @@ import com.chatbot.bula.domains.compliance.ComplianceSituation;
 import com.chatbot.bula.domains.compliance.ReadComparisons;
 import com.chatbot.bula.domains.compliance.ReferenceDates;
 import com.chatbot.bula.domains.compliance.RequirementComparer;
+import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
 import com.chatbot.bula.domains.costsheet.CostSheetDescription;
 import com.chatbot.bula.domains.costsheet.CostSheetReader;
 import com.chatbot.bula.domains.costsheet.CostSheetService;
@@ -133,6 +134,7 @@ import static org.mockito.Mockito.when;
         MessageService.class, MessageMapperImpl.class,
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
         UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, CostSheetReader.class, CostSheetService.class, CostSheetDescription.class,
+        CollectiveAgreementService.class,
         PdfReader.class, SignatureDate.class,
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
@@ -377,8 +379,22 @@ class MessageServiceTest {
         assertThat(costSheetsSent()).contains(
                 "- Preço total da proposta: R$ 91.052,91",
                 "- Licenças da plataforma: quantidade 60, valor unitário R$ 9,37, cobrança mensal, total no contrato R$ 20.239,20",
-                "encargos 71,23%"
+                "jornada de 8 horas por semana, salário R$ 487,35",
+                "encargos 71,23%",
+                "  - Atividade técnica de suporte de help desk: piso de R$ 500,00 para 8 horas, salário R$ 12,65 abaixo",
+                "  - Menor função ou atividade administrativa: piso de R$ 360,00 para 8 horas, salário R$ 127,35 acima"
         );
+    }
+
+    @Test
+    void listsTheCollectiveAgreementOnlyWhenTheAnswerCitesIt() {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("Pela convenção Sindpd-SP/Seprosp 2026/2027, o piso é R$ 2.500,00.");
+
+        MessageResponse last = messageService.sendFirstMessage(new MessageRequest("Qual o piso do help desk?", null)).stream()
+                .blockLast();
+
+        assertThat(last.sources()).containsExactly("Convenção coletiva Sindpd-SP/Seprosp 2026/2027");
     }
 
     @Test
@@ -523,14 +539,49 @@ class MessageServiceTest {
 
         assertThat(stream).containsExactly(
                 new MessageResponse("Analista-desenvolvedor (edital, p. 63).", List.of(), false),
-                new MessageResponse("\n\nAinda não confiro a equipe com a planilha de custos.", List.of(), false),
                 new MessageResponse("", List.of("edital.pdf, p. 63"), true)
         );
-        assertThat(teamParamsSent()).containsOnly("""
+        assertThat(teamParamsSent("costSheetRoles")).containsOnly("nenhuma planilha deste certame foi enviada");
+        assertThat(teamParamsSent("roles")).containsOnly("""
                 ## Analista-desenvolvedor (edital, p. 63)
                 - Quantidade: não fixada
                 - Qualificações: Superior em TI e 3 anos de experiência.
                 - Quando comprovar: Na contratação""");
+    }
+
+    @Test
+    void comparesTheTeamWithTheCostSheetOfTheSameBidding() throws IOException {
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        BiddingEntity bidding = biddingOf("05");
+        entityManager.find(UploadedFileEntity.class, costSheet).setBidding(bidding);
+        UUID notice = upload("edital.pdf", "Perfil dos profissionais", UploadedFileType.NOTICE, bidding);
+        classifyAs(RequestCategory.TEAM);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(), List.of(
+                new ReadRequirements.ReadTeamRole("edital", "Analista-desenvolvedor", "2", "Superior em TI.", ProofMoment.CONTRACT, 63)
+        )));
+        answerTeam("Falta o analista-desenvolvedor (edital, p. 63).");
+
+        MessageResponse last = messageService.sendFirstMessage(new MessageRequest("Falta algum cargo na planilha?", Set.of(notice, costSheet))).stream()
+                .blockLast();
+
+        assertThat(last.sources()).containsExactly("edital.pdf, p. 63", "planilha-linhares-ficticia.xlsx");
+        assertThat(teamParamsSent("costSheetRoles")).containsOnly("- Analista de suporte (parcial): quantidade 1, jornada de 8 horas por semana");
+    }
+
+    @Test
+    void ignoresTheCostSheetOfAnotherBidding() throws IOException {
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        UUID notice = upload("edital.pdf", "Perfil dos profissionais", UploadedFileType.NOTICE, biddingOf("77"));
+        classifyAs(RequestCategory.TEAM);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(), List.of(
+                new ReadRequirements.ReadTeamRole("edital", "Analista-desenvolvedor", "2", "Superior em TI.", ProofMoment.CONTRACT, 63)
+        )));
+        answerTeam("Analista-desenvolvedor (edital, p. 63).");
+
+        messageService.sendFirstMessage(new MessageRequest("Monte a equipe", Set.of(notice, costSheet))).stream()
+                .blockLast();
+
+        assertThat(teamParamsSent("costSheetRoles")).containsOnly("nenhuma planilha deste certame foi enviada");
     }
 
     @Test
@@ -998,14 +1049,14 @@ class MessageServiceTest {
     }
 
     @SuppressWarnings("unchecked")
-    private List<Object> teamParamsSent() {
+    private List<Object> teamParamsSent(String name) {
         ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
         verify(teamChatClient.prompt(), atLeastOnce()).system(system.capture());
 
         return system.getAllValues()
                 .stream()
                 .filter(Objects::nonNull)
-                .map(consumer -> paramOf(consumer, "roles"))
+                .map(consumer -> paramOf(consumer, name))
                 .toList();
     }
 

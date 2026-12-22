@@ -2,6 +2,7 @@ package com.chatbot.bula.domains.message;
 
 import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.chat.ChatRequestContext;
+import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
 import com.chatbot.bula.domains.costsheet.CostSheetService;
 import com.chatbot.bula.domains.costsheet.DescribedCostSheet;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +19,7 @@ public class CostAnswerer {
 
     private final ChatClient costsChatClient;
     private final CostSheetService costSheetService;
+    private final CollectiveAgreementService collectiveAgreementService;
     private final AnswerStream answerStream;
 
     public Flux<String> answer(ChatRequestContext context, String question) {
@@ -30,8 +32,12 @@ public class CostAnswerer {
             addBidding(context, costSheets.get(0).uploadedFile().getBidding());
         }
 
+        context.setCollectiveAgreement(collectiveAgreementService.name());
+
         ChatClient.ChatClientRequestSpec prompt = costsChatClient.prompt()
-                .system(system -> system.param("costSheets", describe(costSheets)))
+                .system(system -> system
+                        .param("costSheets", describe(costSheets))
+                        .param("collectiveAgreement", collectiveAgreementService.describe()))
                 .user(question);
 
         return answerStream.tokensOf(prompt, context, documents -> {});

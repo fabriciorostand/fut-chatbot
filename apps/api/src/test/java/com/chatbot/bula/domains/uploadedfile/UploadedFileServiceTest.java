@@ -1,7 +1,9 @@
 package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
+import com.chatbot.bula.configs.time.ClockConfig;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.collectiveagreement.CollectiveAgreementService;
 import com.chatbot.bula.domains.costsheet.CostSheetDescription;
 import com.chatbot.bula.domains.costsheet.CostSheetEntity;
 import com.chatbot.bula.domains.costsheet.CostSheetReader;
@@ -65,7 +67,7 @@ import static org.mockito.Mockito.when;
 @Import({
         UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class, FileIdentifier.class, TermsMatcher.class,
         BiddingService.class, BiddingMapperImpl.class, FileChunkIndex.class, PageSplitter.class, SignatureDate.class,
-        CostSheetReader.class, CostSheetService.class, CostSheetDescription.class
+        CostSheetReader.class, CostSheetService.class, CostSheetDescription.class, CollectiveAgreementService.class, ClockConfig.class
 })
 class UploadedFileServiceTest {
 

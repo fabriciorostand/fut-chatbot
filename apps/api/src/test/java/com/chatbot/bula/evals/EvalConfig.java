@@ -31,8 +31,7 @@ public record EvalConfig(
             LlmCall.ANSWER_COMPLIANCE,
             LlmCall.ANSWER_TEAM,
             LlmCall.ANSWER_CLAUSES,
-            LlmCall.ANSWER_INCONSISTENCIES,
-            LlmCall.ANSWER_COSTS
+            LlmCall.ANSWER_INCONSISTENCIES
     );
 
     public String name() {

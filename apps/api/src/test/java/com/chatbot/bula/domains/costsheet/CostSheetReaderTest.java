@@ -68,6 +68,7 @@ class CostSheetReaderTest {
         CostSheetEntity costSheet = reader.read(contentOf(LINHARES)).costSheet();
 
         assertThat(costSheet.getRoles()).extracting(CostSheetRole::name).containsExactly("Analista de suporte (parcial)");
+        assertThat(costSheet.getRoles()).extracting(CostSheetRole::weeklyHours).containsExactly(8);
         assertThat(costSheet.getItems()).extracting(CostSheetItem::recurrence).containsExactly(
                 CostRecurrence.MONTHLY,
                 CostRecurrence.MONTHLY,

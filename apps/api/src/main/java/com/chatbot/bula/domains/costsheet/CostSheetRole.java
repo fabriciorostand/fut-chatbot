@@ -15,6 +15,9 @@ public record CostSheetRole(
         @Column(name = "quantity", nullable = false)
         int quantity,
 
+        @Column(name = "weekly_hours", nullable = false)
+        int weeklyHours,
+
         @Column(name = "salary", nullable = false, precision = 19, scale = 6)
         BigDecimal salary,
 

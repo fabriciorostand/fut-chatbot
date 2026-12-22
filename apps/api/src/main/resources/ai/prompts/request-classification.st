@@ -52,6 +52,8 @@ Exemplos:
 - "Quando vence a certidão trabalhista?" -> COMPANY_PROFILE
 - "Nossa certidão municipal serve para esse pregão?" -> COMPLIANCE
 - "Monta a equipe que esse pregão pede" -> TEAM
+- "Falta algum cargo do edital na nossa planilha?" -> TEAM
+- "Nossos salários respeitam a convenção coletiva?" -> COSTS
 - "Aqui está o termo de referência" -> OTHER
 - "Boa tarde, segue o arquivo do edital" -> OTHER
 - "Seguem o edital e o TR" -> OTHER

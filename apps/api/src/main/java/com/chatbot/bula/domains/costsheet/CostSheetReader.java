@@ -80,12 +80,13 @@ public class CostSheetReader {
         return rowsOf(labor, FIRST_ROLE_ROW, row -> new CostSheetRole(
                 text(labor, "A" + row),
                 number(labor, "B" + row).intValueExact(),
-                number(labor, "C" + row),
+                number(labor, "C" + row).intValueExact(),
                 number(labor, "D" + row),
                 number(labor, "E" + row),
                 number(labor, "F" + row),
                 number(labor, "G" + row),
-                number(labor, "H" + row)
+                number(labor, "H" + row),
+                number(labor, "I" + row)
         ));
     }
 

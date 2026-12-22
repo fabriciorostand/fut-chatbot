@@ -2,6 +2,8 @@ package com.chatbot.bula.domains.message;
 
 import com.chatbot.bula.domains.chat.ChatRequestContext;
 import com.chatbot.bula.domains.chat.FileAnswer;
+import com.chatbot.bula.domains.costsheet.CostSheetService;
+import com.chatbot.bula.domains.costsheet.DescribedCostSheet;
 import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
 import com.chatbot.bula.domains.requirement.RequirementService;
 import com.chatbot.bula.domains.requirement.TeamRoleEntity;
@@ -13,6 +15,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -21,10 +24,11 @@ import java.util.stream.Collectors;
 public class TeamAnswerer {
 
     private static final String NO_TEAM = "Não encontrei exigências de profissionais nos arquivos enviados.";
-    private static final String COSTS_NOTICE = "\n\nAinda não confiro a equipe com a planilha de custos.";
+    private static final String NO_COST_SHEET = "nenhuma planilha deste certame foi enviada";
 
     private final ChatClient teamChatClient;
     private final RequirementService requirementService;
+    private final CostSheetService costSheetService;
     private final BiddingAnswers biddingAnswers;
     private final AnswerStream answerStream;
 
@@ -49,12 +53,20 @@ public class TeamAnswerer {
                 .toList());
         context.getFileAnswers().add(fileAnswer);
 
+        Optional<DescribedCostSheet> costSheet = costSheetService.teamOf(bidding, context.getChatId());
+        costSheet.map(sheet -> sheet.uploadedFile().getName())
+                .ifPresent(context.getCostSheets()::add);
+
+        String costSheetRoles = costSheet.map(DescribedCostSheet::description)
+                .orElse(NO_COST_SHEET);
+
         ChatClient.ChatClientRequestSpec prompt = teamChatClient.prompt()
-                .system(system -> system.param("roles", listOf(roles)))
+                .system(system -> system
+                        .param("roles", listOf(roles))
+                        .param("costSheetRoles", costSheetRoles))
                 .user(question);
 
         return answerStream.tokensOf(prompt, context, documents -> {})
-                .concatWith(Flux.just(COSTS_NOTICE))
                 .doOnNext(fileAnswer.getText()::append);
     }
 
