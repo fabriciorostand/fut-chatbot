@@ -24,6 +24,7 @@ import {
   type FailedMessageDraft,
   type MessageFileResponse,
   type MessageStreamChunk,
+  type UploadedFileType,
 } from './lib/api'
 import './App.css'
 
@@ -46,6 +47,7 @@ interface StagedFile {
   uploadedId?: string
   pageCount?: number
   emptyPages?: number[]
+  type?: UploadedFileType | null
   errorMessage?: string
 }
 
@@ -98,11 +100,26 @@ function createLocalId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2)}`
 }
 
+/** MIME do `.xlsx` (planilha de custos) aceito junto do PDF pelo `/api/files`. */
+const XLSX_MIME_TYPE =
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+
 function isPdfFile(file: File): boolean {
   return (
     file.type === 'application/pdf' ||
     file.name.toLowerCase().endsWith('.pdf')
   )
+}
+
+function isXlsxFile(file: File): boolean {
+  return (
+    file.type === XLSX_MIME_TYPE ||
+    file.name.toLowerCase().endsWith('.xlsx')
+  )
+}
+
+function isSupportedFile(file: File): boolean {
+  return isPdfFile(file) || isXlsxFile(file)
 }
 
 function formatFileSize(bytes: number): string {
@@ -681,6 +698,7 @@ function App() {
                   uploadedId: uploaded.id,
                   pageCount: uploaded.pageCount,
                   emptyPages: uploaded.emptyPages,
+                  type: uploaded.type,
                   errorMessage: undefined,
                 }
               : staged,
@@ -720,7 +738,7 @@ function App() {
     const accepted: StagedFile[] = []
 
     for (const file of selected) {
-      if (!isPdfFile(file)) {
+      if (!isSupportedFile(file)) {
         invalidCount += 1
         continue
       }
@@ -756,7 +774,7 @@ function App() {
     const notices: string[] = []
     if (invalidCount > 0) {
       notices.push(
-        `Não foi possível adicionar ${invalidCount} ${invalidCount > 1 ? 'arquivos' : 'arquivo'}: envie apenas PDFs.`,
+        `Não foi possível adicionar ${invalidCount} ${invalidCount > 1 ? 'arquivos' : 'arquivo'}: envie apenas PDFs ou planilhas (.xlsx).`,
       )
     }
     if (oversizedCount > 0) {
@@ -1223,7 +1241,7 @@ function App() {
             <input
               ref={fileInputRef}
               type="file"
-              accept="application/pdf,.pdf"
+              accept="application/pdf,.pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.xlsx"
               multiple
               hidden
               onChange={handleFileInputChange}
@@ -1261,7 +1279,9 @@ function App() {
                           ? 'Enviando…'
                           : staged.status === 'error'
                             ? (staged.errorMessage ?? 'Erro ao enviar')
-                            : `${formatFileSize(staged.file.size)}${staged.pageCount ? ` • ${staged.pageCount} ${staged.pageCount === 1 ? 'pág.' : 'págs.'}` : ''}`}
+                            : staged.type === 'COST_SHEET'
+                              ? `${formatFileSize(staged.file.size)} • Planilha de custos`
+                              : `${formatFileSize(staged.file.size)}${staged.pageCount ? ` • ${staged.pageCount} ${staged.pageCount === 1 ? 'pág.' : 'págs.'}` : ''}`}
                       </span>
                       {staged.status === 'error' && (
                         <button
@@ -1317,7 +1337,7 @@ function App() {
                         <span className="attach-menu-item-text">
                           <span>Adicionar arquivos</span>
                           <span className="attach-menu-item-subtitle">
-                            PDF de até 20 MB
+                            PDF ou planilha (.xlsx) de até 20 MB
                           </span>
                         </span>
                       </button>
@@ -1370,7 +1390,7 @@ function App() {
         <div className="drop-overlay" aria-hidden="true">
           <UploadIcon />
           <p className="drop-overlay-title">Solte os arquivos para adicionar</p>
-          <p className="drop-overlay-subtitle">Apenas PDFs de até 20 MB</p>
+          <p className="drop-overlay-subtitle">Apenas PDFs ou planilhas (.xlsx) de até 20 MB</p>
         </div>
       )}
     </div>

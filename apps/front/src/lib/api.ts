@@ -33,11 +33,18 @@ export interface MessageFileResponse {
   name: string
 }
 
+export type UploadedFileType =
+  | 'NOTICE'
+  | 'TERMS_OF_REFERENCE'
+  | 'NOTICE_WITH_TERMS'
+  | 'COST_SHEET'
+
 export interface UploadedFileResponse {
   id: string
   name: string
   pageCount: number
   emptyPages: number[]
+  type: UploadedFileType | null
 }
 
 interface PageResponse<T> {
@@ -72,8 +79,10 @@ async function handleResponse<T>(response: Response): Promise<T> {
 }
 
 /**
- * Envia um PDF para a API. O backend extrai o texto das páginas e devolve
- * o `id` do arquivo, que entra em `fileIds` na hora de enviar a mensagem.
+ * Envia um PDF ou uma planilha (`.xlsx`) para a API. Para PDFs, o backend
+ * extrai o texto das páginas; planilhas voltam como `COST_SHEET`, com
+ * `pageCount: 0` e `emptyPages: []`. Nos dois casos, o `id` retornado
+ * entra em `fileIds` na hora de enviar a mensagem.
  */
 export async function uploadFile(
   file: File,
@@ -102,7 +111,7 @@ export async function uploadFile(
   if (!response.ok) {
     const messagesByStatus: Record<number, string> = {
       413: 'O arquivo é maior que 20 MB.',
-      415: 'Este arquivo não é um PDF válido.',
+      415: 'Este arquivo não é um PDF ou uma planilha (.xlsx) válida.',
       422: 'Este PDF não tem texto selecionável.',
     }
     throw new ApiError(
