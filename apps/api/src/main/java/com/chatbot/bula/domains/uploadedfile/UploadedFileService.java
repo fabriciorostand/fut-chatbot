@@ -2,6 +2,9 @@ package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.costsheet.CostSheetFile;
+import com.chatbot.bula.domains.costsheet.CostSheetReader;
+import com.chatbot.bula.domains.costsheet.CostSheetService;
 import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
 import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
@@ -36,6 +39,8 @@ public class UploadedFileService {
     private final FileExcerptProperties fileExcerpt;
     private final FileChunkIndex fileChunkIndex;
     private final SignatureDate signatureDate;
+    private final CostSheetReader costSheetReader;
+    private final CostSheetService costSheetService;
 
     @Transactional
     public UploadedFileResponse upload(String name, byte[] content) {
@@ -50,7 +55,9 @@ public class UploadedFileService {
 
         UploadedFileEntity savedFile = uploadedFileRepository.saveAndFlush(uploadedFile);
 
-        fileChunkIndex.addIfMissing(savedFile);
+        if (!savedFile.isCostSheet()) {
+            fileChunkIndex.addIfMissing(savedFile);
+        }
 
         return uploadedFileMapper.toResponse(savedFile);
     }
@@ -77,7 +84,11 @@ public class UploadedFileService {
 
     @Transactional
     public List<BiddingFiles> biddingsInChat(UUID chatId) {
-        List<UploadedFileEntity> files = currentVersions(uploadedFileRepository.findAllByChatId(chatId));
+        List<UploadedFileEntity> documents = uploadedFileRepository.findAllByChatId(chatId)
+                .stream()
+                .filter(file -> !file.isCostSheet())
+                .toList();
+        List<UploadedFileEntity> files = currentVersions(documents);
 
         files.forEach(fileChunkIndex::addIfMissing);
 
@@ -133,15 +144,43 @@ public class UploadedFileService {
     }
 
     private String beginningOf(UploadedFileEntity uploadedFile, int characters) {
-        String text = uploadedFile.getPages()
-                .stream()
-                .map(UploadedFilePageEntity::getContent)
-                .collect(Collectors.joining("\n"));
+        String text = textOf(uploadedFile);
 
         return "Arquivo: " + uploadedFile.getName() + "\n" + text.substring(0, Math.min(text.length(), characters));
     }
 
+    private String textOf(UploadedFileEntity uploadedFile) {
+        if (uploadedFile.isCostSheet()) {
+            return costSheetService.describe(uploadedFile);
+        }
+
+        return uploadedFile.getPages()
+                .stream()
+                .map(UploadedFilePageEntity::getContent)
+                .collect(Collectors.joining("\n"));
+    }
+
     private UploadedFileEntity read(String name, String contentHash, byte[] content) {
+        if (costSheetReader.canRead(content)) {
+            return readCostSheet(name, contentHash, content);
+        }
+
+        return readPdf(name, contentHash, content);
+    }
+
+    private UploadedFileEntity readCostSheet(String name, String contentHash, byte[] content) {
+        CostSheetFile file = costSheetReader.read(content);
+        UploadedFileEntity uploadedFile = uploadedFileMapper.toEntity(name, contentHash);
+        uploadedFile.setType(UploadedFileType.COST_SHEET);
+        biddingService.register(file.bidding(), false)
+                .ifPresent(uploadedFile::setBidding);
+
+        costSheetService.save(file.costSheet(), uploadedFileRepository.save(uploadedFile));
+
+        return uploadedFile;
+    }
+
+    private UploadedFileEntity readPdf(String name, String contentHash, byte[] content) {
         PdfDocument document = pdfReader.read(content);
         UploadedFileEntity uploadedFile = uploadedFileMapper.toEntity(name, contentHash);
         List<String> texts = document.pages()

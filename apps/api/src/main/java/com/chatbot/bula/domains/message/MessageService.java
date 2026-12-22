@@ -60,6 +60,7 @@ public class MessageService {
     private final ClauseAnswerer clauseAnswerer;
     private final InconsistencyAnswerer inconsistencyAnswerer;
     private final ChallengeAnswerer challengeAnswerer;
+    private final CostAnswerer costAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -204,6 +205,11 @@ public class MessageService {
         if (requests.asksForChallenge()) {
             String challengeQuestion = requests.partAbout(RequestCategory.CHALLENGE, context.getQuestion());
             answers.add(challengeAnswerer.answer(context, challengeQuestion, files, previousBiddingIds));
+        }
+
+        if (requests.asksAboutCosts()) {
+            String costsQuestion = requests.partAbout(RequestCategory.COSTS, context.getQuestion());
+            answers.add(costAnswerer.answer(context, costsQuestion));
         }
 
         if (requests.asksAboutCompany()) {

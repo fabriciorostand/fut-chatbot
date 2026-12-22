@@ -24,7 +24,7 @@ public class AnswerSources {
                 .flatMap(fileAnswer -> pageCitations.sourcesOf(fileAnswer.getText().toString(), fileAnswer.getChunks()).stream());
         Stream<String> profile = chatRequest.isUsedCompanyProfile() ? Stream.of(COMPANY_PROFILE) : Stream.empty();
 
-        return Stream.of(norms.stream(), pages, profile)
+        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), profile)
                 .flatMap(sources -> sources)
                 .distinct()
                 .toList();

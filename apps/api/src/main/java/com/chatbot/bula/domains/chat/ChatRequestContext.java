@@ -22,6 +22,7 @@ public class ChatRequestContext extends Observation.Context {
     private List<Document> documents = List.of();
     private final List<FileAnswer> fileAnswers = new ArrayList<>();
     private final List<BiddingEntity> biddings = new ArrayList<>();
+    private final List<String> costSheets = new ArrayList<>();
 
     public ChatRequestContext(String question) {
         this.question = question;

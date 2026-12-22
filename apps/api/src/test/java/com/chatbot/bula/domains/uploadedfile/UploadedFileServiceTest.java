@@ -2,6 +2,11 @@ package com.chatbot.bula.domains.uploadedfile;
 
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.costsheet.CostSheetDescription;
+import com.chatbot.bula.domains.costsheet.CostSheetEntity;
+import com.chatbot.bula.domains.costsheet.CostSheetReader;
+import com.chatbot.bula.domains.costsheet.CostSheetRepository;
+import com.chatbot.bula.domains.costsheet.CostSheetService;
 import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
 import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
 import com.chatbot.bula.domains.uploadedfile.chunk.PageSplitter;
@@ -23,7 +28,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -34,6 +41,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -45,6 +53,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -55,7 +64,8 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
         UploadedFileService.class, UploadedFileMapperImpl.class, PdfReader.class, FileIdentifier.class, TermsMatcher.class,
-        BiddingService.class, BiddingMapperImpl.class, FileChunkIndex.class, PageSplitter.class, SignatureDate.class
+        BiddingService.class, BiddingMapperImpl.class, FileChunkIndex.class, PageSplitter.class, SignatureDate.class,
+        CostSheetReader.class, CostSheetService.class, CostSheetDescription.class
 })
 class UploadedFileServiceTest {
 
@@ -67,6 +77,15 @@ class UploadedFileServiceTest {
 
     @Autowired
     private UploadedFileRepository uploadedFileRepository;
+
+    @Autowired
+    private CostSheetRepository costSheetRepository;
+
+    @Autowired
+    private CostSheetService costSheetService;
+
+    @Autowired
+    private TestEntityManager entityManager;
 
     @Autowired
     private FileChunkIndex fileChunkIndex;
@@ -287,6 +306,113 @@ class UploadedFileServiceTest {
         assertThat(biddings).filteredOn(bidding -> bidding.bidding() != null)
                 .flatExtracting(BiddingFiles::fileIds)
                 .containsExactlyInAnyOrder(notice, terms);
+    }
+
+    @Test
+    void savesTheCostSheetWithoutChangingItsPrice() throws IOException {
+        UploadedFileResponse response = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        entityManager.flush();
+        entityManager.clear();
+
+        CostSheetEntity saved = costSheetRepository.findByUploadedFileId(response.id()).orElseThrow();
+        assertThat(response.type()).isEqualTo(UploadedFileType.COST_SHEET);
+        assertThat(response.pageCount()).isZero();
+        assertThat(saved.getRoles()).hasSize(1);
+        assertThat(saved.getItems()).hasSize(4);
+        assertThat(saved.price()).isEqualByComparingTo("91052.91");
+        verify(identificationModel, never()).findDocumentStart(any());
+        verify(embeddingModel, never()).embed(anyList());
+    }
+
+    @Test
+    void linksTheCostSheetToTheBiddingOfTheNotice() throws IOException {
+        UploadedFileResponse notice = uploadNotice("5");
+        when(identificationModel.isSameAgency(any(), any())).thenReturn(true);
+
+        UploadedFileResponse costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+
+        assertThat(costSheet.bidding()).isEqualTo(notice.bidding());
+    }
+
+    @Test
+    void keepsTheEstimatedValueOfTheCostSheetOutOfTheBidding() throws IOException {
+        uploadCostSheet("modelo-planilha-custos.xlsx");
+
+        assertThat(jdbcTemplate.queryForList("SELECT estimated_value FROM cost_sheets", BigDecimal.class)).containsExactly(new BigDecimal("240000.00"));
+        assertThat(jdbcTemplate.queryForList("SELECT estimated_value FROM biddings", BigDecimal.class)).containsOnlyNulls();
+    }
+
+    @Test
+    void reusesTheSameCostSheet() throws IOException {
+        UploadedFileResponse first = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        UploadedFileResponse second = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+
+        assertThat(second).isEqualTo(first);
+        assertThat(costSheetRepository.count()).isEqualTo(1);
+    }
+
+    @Test
+    void keepsTheCostSheetOutOfTheDocumentsOfTheBidding() throws IOException {
+        UUID notice = uploadNotice("5").id();
+        when(identificationModel.isSameAgency(any(), any())).thenReturn(true);
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx").id();
+
+        assertThat(uploadedFileService.biddingsInChat(chatWith(notice, costSheet)))
+                .flatExtracting(BiddingFiles::fileIds)
+                .containsExactly(notice);
+        assertThat(uploadedFileService.biddingsInChat(chatWith(costSheet))).isEmpty();
+    }
+
+    @Test
+    void doesNotTreatTheCostSheetAsNotice() throws IOException {
+        UUID terms = uploadTerms("", "").id();
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx").id();
+
+        List<UploadedFileEntity> termsWithoutNotice = uploadedFileService.linkTermsInChat(chatWith(terms, costSheet));
+
+        assertThat(termsWithoutNotice).extracting(UploadedFileEntity::getId).containsExactly(terms);
+        verify(identificationModel, never()).findNoticeOfTerms(any(), any());
+    }
+
+    @Test
+    void describesTheCostSheetInTheExcerpt() throws IOException {
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx").id();
+
+        assertThat(uploadedFileService.excerptOf(Set.of(costSheet))).isEqualTo("Arquivo: planilha-linhares-ficticia.xlsx\nPlanilha de custos: ");
+    }
+
+    @Test
+    void usesTheLastCostSheetSentForEachBidding() throws IOException {
+        UploadedFileResponse first = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        UploadedFileResponse second = uploadCostSheet("modelo-planilha-custos.xlsx");
+        UUID chatId = chatWith(first.id());
+        sendLater(chatId, second.id(), 1);
+        assertThat(costSheetsIn(chatId)).containsExactly(first.id(), second.id());
+
+        jdbcTemplate.update("UPDATE uploaded_files SET bidding_id = ? WHERE id = ?", first.bidding().id(), second.id());
+        entityManager.clear();
+        assertThat(costSheetsIn(chatId)).containsExactly(second.id());
+
+        sendLater(chatId, first.id(), 2);
+        assertThat(costSheetsIn(chatId)).containsExactly(first.id());
+    }
+
+    private List<UUID> costSheetsIn(UUID chatId) {
+        return costSheetService.currentInChat(chatId)
+                .stream()
+                .map(costSheet -> costSheet.uploadedFile().getId())
+                .toList();
+    }
+
+    private void sendLater(UUID chatId, UUID file, int minutes) {
+        UUID messageId = UUID.randomUUID();
+        jdbcTemplate.update("INSERT INTO messages (id, chat_id, sender, content, sent_at) VALUES (?, ?, 'USER', '', now() + make_interval(mins => ?))",
+                messageId, chatId, minutes);
+        jdbcTemplate.update("INSERT INTO message_files (message_id, uploaded_file_id) VALUES (?, ?)", messageId, file);
+    }
+
+    private UploadedFileResponse uploadCostSheet(String file) throws IOException {
+        return uploadedFileService.upload(file, new ClassPathResource("evals/files/" + file).getContentAsByteArray());
     }
 
     private UUID uploadNotice(String number, String signature) throws IOException {

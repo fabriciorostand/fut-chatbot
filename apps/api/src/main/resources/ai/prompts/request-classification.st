@@ -30,8 +30,9 @@ Categorias:
   Perguntas sobre qual documento vale mais em caso de divergência são LEGAL.
 - CHALLENGE: redigir o texto de uma impugnação, de um pedido de esclarecimento ou de um recurso.
   Perguntas sobre prazo, regra ou quem pode impugnar ou recorrer são LEGAL.
-- COSTS: calcular custos, preço, margem ou lance da nossa proposta, ou salários da convenção. Não
-  inclui o que o órgão paga nem quando ele paga.
+- COSTS: custos, preço, margem ou lance da nossa proposta, o que está na nossa planilha de custos,
+  como cargos, salários, encargos, itens, impostos e lucro, ou salários da convenção. Não inclui
+  o que o órgão paga nem quando ele paga.
 - RECOMMENDATION: decidir se devemos participar de um certame.
 - PAST_RESULTS: vencedor ou preço vencedor de um certame, ou nossas propostas antigas.
 - SIMILAR_BIDDINGS: encontrar certames parecidos no nosso histórico.

@@ -1,0 +1,107 @@
+package com.chatbot.bula.domains.costsheet;
+
+import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
+import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
+import java.text.DecimalFormat;
+import java.text.DecimalFormatSymbols;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+@Component
+public class CostSheetDescription {
+
+    private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    public String of(CostSheetEntity costSheet) {
+        int months = costSheet.getContractMonths();
+
+        return String.join("\n\n",
+                headerOf(costSheet),
+                totalsOf(costSheet),
+                "Mão de obra:\n" + linesOf(costSheet.getRoles(), role -> describe(role, months)),
+                "Outros custos:\n" + linesOf(costSheet.getItems(), item -> describe(item, months)),
+                "Impostos sobre o preço:\n" + linesOf(costSheet.getTaxes(), tax -> tax.name() + ": " + percentage(tax.rate())));
+    }
+
+    private String headerOf(CostSheetEntity costSheet) {
+        return """
+                Planilha de custos: %s
+                Certame: %s
+                Meses de contrato: %d
+                Valor estimado informado na planilha: %s
+                Convenção coletiva: %s
+                Regime tributário: %s
+                Data-base: %s"""
+                .formatted(costSheet.getUploadedFile().getName(), biddingOf(costSheet.getUploadedFile()), costSheet.getContractMonths(),
+                        costSheet.getEstimatedValue() == null ? "não informado" : money(costSheet.getEstimatedValue()),
+                        costSheet.getCollectiveAgreement(), costSheet.getTaxRegime(),
+                        costSheet.getBaseDate() == null ? "não informada" : costSheet.getBaseDate().format(DATE));
+    }
+
+    private String biddingOf(UploadedFileEntity uploadedFile) {
+        if (uploadedFile.getBidding() == null) {
+            return "não identificado";
+        }
+
+        return uploadedFile.getBidding().label() + ", objeto: " + uploadedFile.getBidding().getObject();
+    }
+
+    private String totalsOf(CostSheetEntity costSheet) {
+        return """
+                Totais para todo o contrato:
+                - Mão de obra: %s
+                - Outros custos: %s
+                - Custo direto (mão de obra + outros custos): %s
+                - Despesas administrativas (%s do custo direto): %s
+                - Impostos: %s
+                - Lucro (%s do preço): %s
+                - Preço total da proposta: %s"""
+                .formatted(money(costSheet.laborCost()), money(costSheet.otherCosts()), money(costSheet.directCost()),
+                        percentage(costSheet.getAdministrativeRate()), money(costSheet.administrativeCost()),
+                        money(costSheet.taxCost()),
+                        percentage(costSheet.getProfitRate()), money(costSheet.profit()),
+                        money(costSheet.price()));
+    }
+
+    private String describe(CostSheetRole role, int months) {
+        return "%s: quantidade %d, salário %s, adicionais %s, encargos %s, benefícios %s, rescisão %s, reposição %s, custo por posto ao mês %s, total no contrato %s"
+                .formatted(role.name(), role.quantity(), money(role.salary()), money(role.allowances()), percentage(role.chargesRate()),
+                        money(role.benefits()), percentage(role.severanceRate()), percentage(role.replacementRate()),
+                        money(role.monthlyCost()), money(role.totalCost(months)));
+    }
+
+    private String describe(CostSheetItem item, int months) {
+        return "%s: quantidade %s, valor unitário %s, cobrança %s, total no contrato %s"
+                .formatted(item.description(), format("#,##0.######", item.quantity()), format("R$ #,##0.00####", item.unitValue()),
+                        item.recurrence() == CostRecurrence.MONTHLY ? "mensal" : "única", money(item.totalCost(months)));
+    }
+
+    private <T> String linesOf(List<T> values, Function<T, String> describer) {
+        if (values.isEmpty()) {
+            return "- nenhum";
+        }
+
+        return values.stream()
+                .map(value -> "- " + describer.apply(value))
+                .collect(Collectors.joining("\n"));
+    }
+
+    private String money(BigDecimal value) {
+        return format("R$ #,##0.00", value);
+    }
+
+    private String percentage(BigDecimal value) {
+        return format("0.00##%", value);
+    }
+
+    private String format(String pattern, BigDecimal value) {
+        return new DecimalFormat(pattern, DecimalFormatSymbols.getInstance(BRAZIL)).format(value);
+    }
+
+}

@@ -724,5 +724,40 @@
     "expected": [
       "DOCUMENT_QUESTION"
     ]
+  },
+  {
+    "message": "Qual o custo direto da planilha?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "quanto a gente colocou de salário pro analista na planilha?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "quais impostos entraram no nosso preço?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Qual o preço total da nossa proposta?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
+  },
+  {
+    "message": "Quanto estamos gastando com licenças na nossa planilha?",
+    "previousAnswer": "",
+    "expected": [
+      "COSTS"
+    ]
   }
 ]

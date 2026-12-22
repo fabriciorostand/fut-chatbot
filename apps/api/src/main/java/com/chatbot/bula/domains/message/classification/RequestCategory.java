@@ -16,7 +16,7 @@ public enum RequestCategory {
     CLAUSES_AND_RISKS("analisar cláusulas e riscos", true),
     INCONSISTENCIES("comparar o edital com o termo de referência", true),
     CHALLENGE("redigir impugnações e pedidos de esclarecimento", true),
-    COSTS("calcular custos, margem e lances", false),
+    COSTS("consultar os custos e o preço da planilha", true),
     RECOMMENDATION("recomendar a participação em um certame", false),
     PAST_RESULTS("consultar resultados e propostas antigas", false),
     SIMILAR_BIDDINGS("encontrar certames semelhantes", false),

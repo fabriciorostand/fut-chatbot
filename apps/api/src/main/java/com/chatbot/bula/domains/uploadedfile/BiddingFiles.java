@@ -26,7 +26,7 @@ public record BiddingFiles(
             return new BiddingFiles(null, label, label, fileIds);
         }
 
-        return new BiddingFiles(bidding, labelOf(bidding), descriptionOf(bidding), fileIds);
+        return new BiddingFiles(bidding, bidding.label(), descriptionOf(bidding), fileIds);
     }
 
     public boolean includes(UploadedFileEntity file) {
@@ -37,21 +37,12 @@ public record BiddingFiles(
         return bidding != null && file.getBidding() != null && bidding.getId().equals(file.getBidding().getId());
     }
 
-    private static String labelOf(BiddingEntity bidding) {
-        String modality = bidding.getModality() == null ? "Certame" : bidding.getModality();
-        String number = bidding.getNumber() == null
-                ? "processo " + bidding.getProcessNumber()
-                : bidding.getNumber() + "/" + bidding.getYear();
-
-        return modality + " " + number + " - " + bidding.getAgencyName();
-    }
-
     private static String descriptionOf(BiddingEntity bidding) {
         if (bidding.getObject() == null) {
-            return labelOf(bidding);
+            return bidding.label();
         }
 
-        return labelOf(bidding) + " - " + bidding.getObject();
+        return bidding.label() + " - " + bidding.getObject();
     }
 
 }

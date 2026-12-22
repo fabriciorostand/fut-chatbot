@@ -79,6 +79,10 @@ public class UploadedFileEntity {
         return type == UploadedFileType.TERMS_OF_REFERENCE && bidding == null;
     }
 
+    public boolean isCostSheet() {
+        return type == UploadedFileType.COST_SHEET;
+    }
+
     public String label() {
         return UploadedFileType.labelOf(type);
     }

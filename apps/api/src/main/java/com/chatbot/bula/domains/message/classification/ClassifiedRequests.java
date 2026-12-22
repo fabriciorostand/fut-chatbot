@@ -65,6 +65,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.CHALLENGE);
     }
 
+    public boolean asksAboutCosts() {
+        return categories().contains(RequestCategory.COSTS);
+    }
+
     public boolean asksAboutCompany() {
         return categories().contains(RequestCategory.COMPANY_PROFILE);
     }

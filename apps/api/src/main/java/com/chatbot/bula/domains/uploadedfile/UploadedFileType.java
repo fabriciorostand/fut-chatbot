@@ -11,7 +11,8 @@ public enum UploadedFileType {
 
     NOTICE("edital"),
     TERMS_OF_REFERENCE("TR"),
-    NOTICE_WITH_TERMS("edital");
+    NOTICE_WITH_TERMS("edital"),
+    COST_SHEET("planilha de custos");
 
     private static final String UNIDENTIFIED_FILE = "arquivo";
 
@@ -38,7 +39,7 @@ public enum UploadedFileType {
     }
 
     public boolean hasNotice() {
-        return this != TERMS_OF_REFERENCE;
+        return this == NOTICE || this == NOTICE_WITH_TERMS;
     }
 
 }

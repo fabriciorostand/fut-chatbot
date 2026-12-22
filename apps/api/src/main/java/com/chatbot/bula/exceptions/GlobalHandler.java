@@ -30,8 +30,8 @@ public class GlobalHandler {
                 .build();
     }
 
-    @ExceptionHandler(InvalidPdfException.class)
-    public ResponseEntity<Void> handleInvalidPdf() {
+    @ExceptionHandler({InvalidPdfException.class, InvalidCostSheetException.class})
+    public ResponseEntity<Void> handleInvalidFile() {
         return ResponseEntity
                 .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
                 .build();

@@ -6,6 +6,7 @@ import com.chatbot.bula.domains.uploadedfile.UploadedFileType;
 import com.chatbot.bula.domains.uploadedfile.dtos.UploadedFileResponse;
 import com.chatbot.bula.exceptions.FileIdentificationException;
 import com.chatbot.bula.exceptions.GlobalHandler;
+import com.chatbot.bula.exceptions.InvalidCostSheetException;
 import com.chatbot.bula.exceptions.InvalidPdfException;
 import com.chatbot.bula.exceptions.PdfWithoutTextException;
 import org.junit.jupiter.api.Test;
@@ -63,6 +64,14 @@ class UploadedFileControllerTest {
     @Test
     void rejectsInvalidPdf() throws Exception {
         when(uploadedFileService.upload(any(), any())).thenThrow(new InvalidPdfException("inválido", null));
+
+        mockMvc.perform(multipart("/api/files").file(file))
+                .andExpect(status().isUnsupportedMediaType());
+    }
+
+    @Test
+    void rejectsInvalidCostSheet() throws Exception {
+        when(uploadedFileService.upload(any(), any())).thenThrow(new InvalidCostSheetException("inválida", null));
 
         mockMvc.perform(multipart("/api/files").file(file))
                 .andExpect(status().isUnsupportedMediaType());

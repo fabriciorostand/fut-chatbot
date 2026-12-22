@@ -21,6 +21,9 @@ import com.chatbot.bula.domains.compliance.ComplianceSituation;
 import com.chatbot.bula.domains.compliance.ReadComparisons;
 import com.chatbot.bula.domains.compliance.ReferenceDates;
 import com.chatbot.bula.domains.compliance.RequirementComparer;
+import com.chatbot.bula.domains.costsheet.CostSheetDescription;
+import com.chatbot.bula.domains.costsheet.CostSheetReader;
+import com.chatbot.bula.domains.costsheet.CostSheetService;
 import com.chatbot.bula.domains.inconsistency.InconsistencyEntity;
 import com.chatbot.bula.domains.inconsistency.InconsistencyService;
 import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
@@ -129,10 +132,11 @@ import static org.mockito.Mockito.when;
 @Import({
         MessageService.class, MessageMapperImpl.class,
         ChatService.class, ChatMapperImpl.class, ChatRequestObservation.class,
-        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class, SignatureDate.class,
+        UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, CostSheetReader.class, CostSheetService.class, CostSheetDescription.class,
+        PdfReader.class, SignatureDate.class,
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
-        CompanyQuestionAnswerer.class, CompanyProfileService.class,
+        CompanyQuestionAnswerer.class, CompanyProfileService.class, CostAnswerer.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
         ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
         InconsistencyAnswerer.class, ChallengeAnswerer.class, SourceFormatter.class
@@ -192,6 +196,9 @@ class MessageServiceTest {
 
     @MockitoBean(name = "companyQuestionChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient companyQuestionChatClient;
+
+    @MockitoBean(name = "costsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient costsChatClient;
 
     @MockitoBean(name = "requirementsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient requirementsChatClient;
@@ -333,24 +340,55 @@ class MessageServiceTest {
 
     @Test
     void warnsAboutUnavailableRequestWithoutAskingTheModel() {
-        classifyAs(RequestCategory.COSTS, RequestCategory.RECOMMENDATION);
+        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.RECOMMENDATION);
         nameChat();
-        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quanto cobrar e vale a pena?", null));
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quem ganhou e vale a pena?", null));
 
-        String warning = "Ainda não consigo calcular custos, margem e lances; recomendar a participação em um certame.";
+        String warning = "Ainda não consigo consultar resultados e propostas antigas; recomendar a participação em um certame.";
         assertThat(contentsOf(result)).containsExactly(warning, "");
         assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
-                .containsExactly("Quanto cobrar e vale a pena?", warning);
+                .containsExactly("Quem ganhou e vale a pena?", warning);
         verifyNoInteractions(chatClient);
     }
 
     @Test
     void answersLegalPartAndWarnsAboutTheRest() {
-        classifyAs(RequestCategory.COSTS, RequestCategory.LEGAL);
+        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.LEGAL);
         answerQuestion("O reajuste é anual.");
 
-        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quanto cobrar e o que é reajuste?", null))))
-                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo calcular custos, margem e lances.", "");
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quem ganhou e o que é reajuste?", null))))
+                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo consultar resultados e propostas antigas.", "");
+    }
+
+    @Test
+    void answersCostsFromTheCostSheet() throws IOException {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("O preço total é R$ 91.052,91.");
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Qual o preço?", Set.of(costSheet))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("O preço total é R$ 91.052,91.", List.of(), false),
+                new MessageResponse("", List.of("planilha-linhares-ficticia.xlsx"), true)
+        );
+        assertThat(costSheetsSent()).contains(
+                "- Preço total da proposta: R$ 91.052,91",
+                "- Licenças da plataforma: quantidade 60, valor unitário R$ 9,37, cobrança mensal, total no contrato R$ 20.239,20",
+                "encargos 71,23%"
+        );
+    }
+
+    @Test
+    void asksTheModelEvenWithoutACostSheet() {
+        classifyAs(RequestCategory.COSTS);
+        answerCosts("Envie a planilha de custos.");
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Qual o preço?", null))))
+                .containsExactly("Envie a planilha de custos.", "");
+        assertThat(costSheetsSent()).isEqualTo("nenhuma planilha enviada nesta conversa");
     }
 
     @Test
@@ -820,6 +858,29 @@ class MessageServiceTest {
                 .map(MessageResponse::content)
                 .collectList()
                 .block();
+    }
+
+    private UUID uploadCostSheet(String file) throws IOException {
+        return uploadedFileService.upload(file, new ClassPathResource("evals/files/" + file).getContentAsByteArray()).id();
+    }
+
+    private void answerCosts(String answer) {
+        nameChat();
+
+        when(costsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private String costSheetsSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(costsChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, "costSheets").toString())
+                .findFirst()
+                .orElseThrow();
     }
 
     private ChatClient.ChatClientRequestSpec companyPrompt() {

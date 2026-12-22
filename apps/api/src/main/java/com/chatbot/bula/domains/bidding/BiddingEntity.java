@@ -54,4 +54,11 @@ public class BiddingEntity {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    public String label() {
+        String label = modality == null ? "Certame" : modality;
+        String identifier = number == null ? "processo " + processNumber : number + "/" + year;
+
+        return label + " " + identifier + " - " + agencyName;
+    }
+
 }
