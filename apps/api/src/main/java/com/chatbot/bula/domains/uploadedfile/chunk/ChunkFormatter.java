@@ -20,7 +20,7 @@ public class ChunkFormatter implements Function<List<Document>, String> {
     private String format(Document chunk) {
         PageReference reference = PageReference.of(chunk);
 
-        return "[" + reference.fileLabel() + ", p. " + reference.page() + "]\n" + chunk.getText();
+        return "[" + reference.citation() + "]\n" + chunk.getText();
     }
 
 }

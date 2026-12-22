@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 public record EvalMatrix(
 
@@ -14,6 +16,15 @@ public record EvalMatrix(
         List<Redundancy> redundancies
 
 ) {
+
+    public EvalMatrix {
+        Set<String> unknownCalls = new TreeSet<>(calls.keySet());
+        unknownCalls.removeAll(EvalConfig.callKeys());
+
+        if (!unknownCalls.isEmpty()) {
+            throw new IllegalArgumentException("Unknown calls in eval matrix: " + unknownCalls);
+        }
+    }
 
     public record Redundancy(String when, String equals, String ignore) {
     }

@@ -49,6 +49,9 @@ public class UploadedFileEntity {
     @Column(name = "pdf_created_at")
     private Instant pdfCreatedAt;
 
+    @Column(name = "requirements_read_at")
+    private Instant requirementsReadAt;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "bidding_id")
     private BiddingEntity bidding;
@@ -63,6 +66,14 @@ public class UploadedFileEntity {
 
     public boolean isTermsWithoutBidding() {
         return type == UploadedFileType.TERMS_OF_REFERENCE && bidding == null;
+    }
+
+    public String label() {
+        return UploadedFileType.labelOf(type);
+    }
+
+    public boolean hasReadRequirements() {
+        return requirementsReadAt != null;
     }
 
     public String biddingGroup() {

@@ -1,11 +1,13 @@
 package com.chatbot.bula.evals;
 
+import com.chatbot.bula.configs.langfuse.LlmCall;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class EvalMatrixTest {
@@ -14,7 +16,7 @@ class EvalMatrixTest {
     void usesTheModelForEveryCallExceptTheFixedOnes() {
         EvalMatrix matrix = new EvalMatrix(1,
                 Map.of("ollama", List.of("qwen3:4b-instruct")),
-                Map.of("read-whole-file", Map.of("gemini", List.of("gemini-3.5-flash-lite"))),
+                Map.of("reading", Map.of("gemini", List.of("gemini-3.5-flash-lite"))),
                 Map.of(),
                 List.of());
 
@@ -24,7 +26,7 @@ class EvalMatrixTest {
         assertThat(config.arguments())
                 .contains("--ai.calls.classify-request.provider=ollama", "--ai.calls.classify-request.model=qwen3:4b-instruct")
                 .contains("--ai.calls.read-whole-file.provider=gemini", "--ai.calls.read-whole-file.model=gemini-3.5-flash-lite")
-                .hasSize(26);
+                .hasSize(LlmCall.values().length * 2);
     }
 
     @Test
@@ -41,6 +43,36 @@ class EvalMatrixTest {
                 .toList();
 
         assertEquals(List.of("qwen3:4b-instruct · qwen3:4b-instruct", "qwen3:4b-instruct · gemma3:4b"), names);
+    }
+
+    @Test
+    void usesTheAnswerModelInEveryAnswerCall() {
+        EvalMatrix matrix = new EvalMatrix(1,
+                Map.of("ollama", List.of("qwen3:4b-instruct")),
+                Map.of("answer", Map.of("groq", List.of("llama-3.1-8b-instant"))),
+                Map.of(),
+                List.of());
+
+        assertThat(matrix.configs().get(0).arguments())
+                .contains(
+                        "--ai.calls.answer-question.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-files.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-file-question.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-company-question.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-requirements.model=llama-3.1-8b-instant",
+                        "--ai.calls.classify-request.model=qwen3:4b-instruct"
+                );
+    }
+
+    @Test
+    void rejectsAnAnswerCallConfiguredOnItsOwn() {
+        assertThatThrownBy(() -> new EvalMatrix(1,
+                Map.of("ollama", List.of("qwen3:4b-instruct")),
+                Map.of("answer-question", Map.of("groq", List.of("llama-3.1-8b-instant"))),
+                Map.of(),
+                List.of()))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("answer-question");
     }
 
 }

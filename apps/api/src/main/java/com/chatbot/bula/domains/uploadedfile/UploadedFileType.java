@@ -13,7 +13,13 @@ public enum UploadedFileType {
     TERMS_OF_REFERENCE("TR"),
     NOTICE_WITH_TERMS("edital");
 
+    private static final String UNIDENTIFIED_FILE = "arquivo";
+
     private final String label;
+
+    public static String labelOf(UploadedFileType type) {
+        return type == null ? UNIDENTIFIED_FILE : type.getLabel();
+    }
 
     public static Optional<UploadedFileType> of(int noticeStartPage, int termsStartPage) {
         if (noticeStartPage == 0 && termsStartPage == 0) {

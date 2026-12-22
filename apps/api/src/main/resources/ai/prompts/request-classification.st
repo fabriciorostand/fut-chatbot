@@ -17,8 +17,8 @@ Categorias:
   CNAE, porte, funcionários e os atestados que já temos. A validade de uma certidão específica,
   mesmo sem dizer "nossa", é COMPANY_PROFILE.
 - REQUIREMENTS: se a nossa empresa atende às exigências de um certame, o que falta para se
-  habilitar nele, a lista dos documentos de habilitação, e a equipe, os cargos, as certificações
-  profissionais ou os atestados que ele pede.
+  habilitar nele, a lista dos documentos de habilitação e das condições de participação, e a
+  equipe, os cargos, as certificações profissionais ou os atestados que ele pede.
 - CLAUSES_AND_RISKS: analisar ou avaliar cláusulas, penalidades ou riscos de um edital ou contrato
   do certame, dizendo se são pesados, abusivos ou perigosos.
 - INCONSISTENCIES: conferir se o edital e o termo de referência do certame se contradizem.

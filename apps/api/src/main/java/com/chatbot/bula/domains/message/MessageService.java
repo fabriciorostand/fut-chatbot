@@ -6,6 +6,7 @@ import com.chatbot.bula.domains.chat.ChatEntity;
 import com.chatbot.bula.domains.chat.ChatRequestContext;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
+import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
 import com.chatbot.bula.domains.message.classification.ClassifiedRequests;
 import com.chatbot.bula.domains.message.classification.RequestCategory;
 import com.chatbot.bula.domains.message.classification.RequestClassifier;
@@ -51,7 +52,9 @@ public class MessageService {
     private final PromptTemplate missingNoticeTemplate;
     private final RequestClassifier requestClassifier;
     private final PromptTemplate unavailableRequestTemplate;
+    private final BiddingAnswers biddingAnswers;
     private final FileQuestionAnswerer fileQuestionAnswerer;
+    private final RequirementAnswerer requirementAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -78,7 +81,7 @@ public class MessageService {
         List<UploadedFileEntity> files = uploadedFileService.findAllById(request.fileIds());
         List<MessageEntity> lastMessages = messageRepository.findTop2ByChatIdOrderBySentAtDesc(chatId);
         context.setChatId(chat.getId());
-        Optional<String> pendingQuestion = fileQuestionAnswerer.pendingQuestion(lastMessages, request.message());
+        Optional<String> pendingQuestion = biddingAnswers.pendingQuestion(lastMessages, request.message());
         context.setQuestion(pendingQuestion.map(pending -> pending + " " + request.message()).orElse(request.message()));
         pendingQuestion.ifPresent(context::setResumedQuestion);
 
@@ -166,6 +169,11 @@ public class MessageService {
         if (requests.asksAboutFiles()) {
             String fileQuestion = requests.partAbout(RequestCategory.DOCUMENT_QUESTION, context.getQuestion());
             answers.add(fileQuestionAnswerer.answer(context, fileQuestion, files, previousBiddingIds));
+        }
+
+        if (requests.asksForRequirements()) {
+            String requirementsQuestion = requests.partAbout(RequestCategory.REQUIREMENTS, context.getQuestion());
+            answers.add(requirementAnswerer.answer(context, requirementsQuestion, files, previousBiddingIds));
         }
 
         if (requests.asksAboutCompany()) {

@@ -8,6 +8,7 @@ import com.chatbot.bula.domains.chat.ChatRepository;
 import com.chatbot.bula.domains.chat.ChatRequestObservation;
 import com.chatbot.bula.domains.chat.ChatService;
 import com.chatbot.bula.domains.company.CompanyProfileService;
+import com.chatbot.bula.domains.message.bidding.BiddingAnswers;
 import com.chatbot.bula.domains.message.bidding.BiddingChooser;
 import com.chatbot.bula.domains.message.bidding.BiddingMentions;
 import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
@@ -21,6 +22,10 @@ import com.chatbot.bula.domains.message.dtos.MessageFileResponse;
 import com.chatbot.bula.domains.message.dtos.MessageHistoryResponse;
 import com.chatbot.bula.domains.message.dtos.MessageRequest;
 import com.chatbot.bula.domains.message.dtos.MessageResponse;
+import com.chatbot.bula.domains.requirement.ReadRequirements;
+import com.chatbot.bula.domains.requirement.RequirementCategory;
+import com.chatbot.bula.domains.requirement.RequirementReader;
+import com.chatbot.bula.domains.requirement.RequirementService;
 import com.chatbot.bula.domains.uploadedfile.PdfReader;
 import com.chatbot.bula.domains.uploadedfile.SignatureDate;
 import com.chatbot.bula.domains.uploadedfile.TestPdf;
@@ -76,6 +81,7 @@ import java.time.Clock;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -89,6 +95,8 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -103,7 +111,8 @@ import static org.mockito.Mockito.when;
         UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class, SignatureDate.class,
         AnswerSources.class, LegalReferences.class, CitationParser.class, PageCitations.class,
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
-        CompanyQuestionAnswerer.class, CompanyProfileService.class
+        CompanyQuestionAnswerer.class, CompanyProfileService.class,
+        BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class
 })
 class MessageServiceTest {
 
@@ -160,6 +169,12 @@ class MessageServiceTest {
 
     @MockitoBean(name = "companyQuestionChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient companyQuestionChatClient;
+
+    @MockitoBean(name = "requirementsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient requirementsChatClient;
+
+    @MockitoBean
+    private RequirementReader requirementReader;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -331,6 +346,38 @@ class MessageServiceTest {
                 new MessageResponse("", List.of("edital.pdf, p. 35"), true)
         );
         verifyNoInteractions(chatClient);
+    }
+
+    @Test
+    void answersRequirementsReadOnceFromTheFiles() throws IOException {
+        UUID notice = upload("edital.pdf", "Habilitação", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.REQUIREMENTS);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
+                new ReadRequirements.ReadRequirement("edital", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 13),
+                new ReadRequirements.ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS.", 11)
+        )));
+        answerRequirements("Regularidade com o FGTS (edital, p. 11).");
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Quais os requisitos?", Set.of(notice)));
+
+        List<MessageResponse> stream = first.stream()
+                .collectList()
+                .block();
+        messageService.sendMessage(first.chatId(), new MessageRequest("E os técnicos?", null))
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("Regularidade com o FGTS (edital, p. 11).", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 11"), true)
+        );
+        assertThat(requirementsListsSent()).containsOnly("""
+                ## Habilitação fiscal, social e trabalhista
+                - Regularidade com o FGTS. (edital, p. 11)
+
+                ## Qualificação técnica
+                - Atestado de 60 licenças. (edital, p. 13)""");
+        verify(requirementReader, times(1)).read(anyList());
+        verifyNoInteractions(chatClient, fileQuestionChatClient);
     }
 
     @Test
@@ -553,6 +600,34 @@ class MessageServiceTest {
 
         when(companyQuestionChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void answerRequirements(String answer) {
+        nameChat();
+
+        when(requirementsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> requirementsListsSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(requirementsChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(this::requirementsParamOf)
+                .toList();
+    }
+
+    private Object requirementsParamOf(Consumer<ChatClient.PromptSystemSpec> system) {
+        ChatClient.PromptSystemSpec spec = mock(ChatClient.PromptSystemSpec.class);
+        ArgumentCaptor<Object> list = ArgumentCaptor.forClass(Object.class);
+        system.accept(spec);
+        verify(spec).param(eq("requirements"), list.capture());
+
+        return list.getValue();
     }
 
     private void answerAboutFiles(String answer) {
