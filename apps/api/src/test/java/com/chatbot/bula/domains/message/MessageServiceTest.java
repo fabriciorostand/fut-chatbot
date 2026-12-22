@@ -27,6 +27,7 @@ import com.chatbot.bula.domains.message.dtos.MessageFileResponse;
 import com.chatbot.bula.domains.message.dtos.MessageHistoryResponse;
 import com.chatbot.bula.domains.message.dtos.MessageRequest;
 import com.chatbot.bula.domains.message.dtos.MessageResponse;
+import com.chatbot.bula.domains.requirement.ProofMoment;
 import com.chatbot.bula.domains.requirement.ReadRequirements;
 import com.chatbot.bula.domains.requirement.RequirementCategory;
 import com.chatbot.bula.domains.requirement.RequirementReader;
@@ -121,7 +122,7 @@ import static org.mockito.Mockito.when;
         FileQuestionAnswerer.class, AnswerStream.class, BiddingChooser.class,
         CompanyQuestionAnswerer.class, CompanyProfileService.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
-        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class
+        ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class
 })
 class MessageServiceTest {
 
@@ -190,6 +191,9 @@ class MessageServiceTest {
 
     @MockitoBean
     private RequirementComparer requirementComparer;
+
+    @MockitoBean(name = "teamChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient teamChatClient;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
@@ -370,7 +374,7 @@ class MessageServiceTest {
         when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
                 new ReadRequirements.ReadRequirement("edital", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 13),
                 new ReadRequirements.ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS.", 11)
-        )));
+        ), List.of()));
         answerRequirements("Regularidade com o FGTS (edital, p. 11).");
         FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Quais os requisitos?", Set.of(notice)));
 
@@ -402,7 +406,7 @@ class MessageServiceTest {
         when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
                 new ReadRequirements.ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com a Fazenda Municipal.", 12),
                 new ReadRequirements.ReadRequirement("edital", RequirementCategory.DECLARATIONS, "Declaração de que não emprega menor.", 3)
-        )));
+        ), List.of()));
         when(requirementComparer.compare(anyString(), anyString(), anyList())).thenReturn(new ReadComparisons(List.of(
                 new ReadComparisons.ReadComparison(1, ComplianceSituation.RESOLVABLE, "A certidão municipal venceu.")
         )));
@@ -430,6 +434,43 @@ class MessageServiceTest {
         verify(requirementComparer).compare(anyString(),
                 argThat(profile -> profile.startsWith("Data da conferência: " + today)),
                 argThat(requirements -> requirements.size() == 1));
+    }
+
+    @Test
+    void answersTheTeamCitedRoleByRole() throws IOException {
+        UUID notice = upload("edital.pdf", "Perfil dos profissionais", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.TEAM);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(), List.of(
+                new ReadRequirements.ReadTeamRole("edital", "Analista-desenvolvedor", null, "Superior em TI e 3 anos de experiência.", ProofMoment.CONTRACT, 63)
+        )));
+        answerTeam("Analista-desenvolvedor (edital, p. 63).");
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Monte a equipe", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("Analista-desenvolvedor (edital, p. 63).", List.of(), false),
+                new MessageResponse("\n\nAinda não confiro a equipe com a planilha de custos.", List.of(), false),
+                new MessageResponse("", List.of("edital.pdf, p. 63"), true)
+        );
+        assertThat(teamParamsSent()).containsOnly("""
+                ## Analista-desenvolvedor (edital, p. 63)
+                - Quantidade: não fixada
+                - Qualificações: Superior em TI e 3 anos de experiência.
+                - Quando comprovar: Na contratação""");
+    }
+
+    @Test
+    void warnsWhenTheBiddingAsksForNoTeam() throws IOException {
+        UUID notice = upload("edital.pdf", "Habilitação", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.TEAM);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(), List.of()));
+        nameChat();
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Monte a equipe", Set.of(notice)))))
+                .containsExactly("Não encontrei exigências de profissionais nos arquivos enviados.", "");
+        verifyNoInteractions(teamChatClient);
     }
 
     @Test
@@ -666,6 +707,25 @@ class MessageServiceTest {
 
         when(complianceChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void answerTeam(String answer) {
+        nameChat();
+
+        when(teamChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Object> teamParamsSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(teamChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, "roles"))
+                .toList();
     }
 
     @SuppressWarnings("unchecked")

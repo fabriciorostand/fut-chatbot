@@ -1,6 +1,7 @@
 package com.chatbot.bula.domains.requirement;
 
 import com.chatbot.bula.domains.requirement.ReadRequirements.ReadRequirement;
+import com.chatbot.bula.domains.requirement.ReadRequirements.ReadTeamRole;
 import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileType;
@@ -65,7 +66,7 @@ class RequirementServiceTest {
                 new ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS.", 11),
                 new ReadRequirement("TR", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 33),
                 new ReadRequirement("edital", RequirementCategory.DECLARATIONS, "Declaração de que não emprega menor.", 3)
-        )));
+        ), List.of()));
 
         requirementService.requirementsOf(biddingOf(notice, terms));
         List<RequirementEntity> requirements = requirementService.requirementsOf(biddingOf(notice, terms));
@@ -85,13 +86,13 @@ class RequirementServiceTest {
         UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
         when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
                 new ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS.", 11)
-        )));
+        ), List.of()));
         requirementService.requirementsOf(biddingOf(notice));
         UploadedFileEntity terms = file("tr.pdf", UploadedFileType.TERMS_OF_REFERENCE);
         when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
                 new ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS e a CNDT.", 11),
                 new ReadRequirement("TR", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 33)
-        )));
+        ), List.of()));
 
         requirementService.requirementsOf(biddingOf(notice, terms));
 
@@ -102,11 +103,34 @@ class RequirementServiceTest {
     }
 
     @Test
+    void keepsTheTeamRolesReadWithTheRequirements() {
+        UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(
+                List.of(new ReadRequirement("edital", RequirementCategory.TAX_AND_LABOR, "Regularidade com o FGTS.", 11)),
+                List.of(
+                        new ReadTeamRole("edital", "Analista-desenvolvedor", null, "Superior em TI e 3 anos de experiência.", ProofMoment.CONTRACT, 63),
+                        new ReadTeamRole("edital", "Engenheiro civil", "1", "Registro no CREA.", ProofMoment.HABILITATION, 20)
+                )
+        ));
+
+        requirementService.requirementsOf(biddingOf(notice));
+        List<TeamRoleEntity> teamRoles = requirementService.teamRolesOf(biddingOf(notice));
+
+        assertThat(teamRoles)
+                .extracting(TeamRoleEntity::getRole, TeamRoleEntity::getQuantity, TeamRoleEntity::getProofMoment, TeamRoleEntity::getPage)
+                .containsExactly(
+                        tuple("Analista-desenvolvedor", null, ProofMoment.CONTRACT, 63),
+                        tuple("Engenheiro civil", "1", ProofMoment.HABILITATION, 20)
+                );
+        verify(requirementReader, times(1)).read(anyList());
+    }
+
+    @Test
     void rejectsRequirementOfAFileThatWasNotRead() {
         UploadedFileEntity notice = file("edital.pdf", UploadedFileType.NOTICE);
         when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(
                 new ReadRequirement("TR", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 33)
-        )));
+        ), List.of()));
 
         assertThatThrownBy(() -> requirementService.requirementsOf(biddingOf(notice)))
                 .isInstanceOf(IllegalStateException.class)

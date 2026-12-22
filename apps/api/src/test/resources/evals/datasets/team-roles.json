@@ -1,0 +1,24 @@
+{
+  "file": "edital-ciasc-0011-2026.pdf",
+  "roles": [
+    {
+      "id": "analista-desenvolvedor",
+      "keywords": ["desenvolvedor", "full stack", "analista"],
+      "qualificationKeywords": ["genexus", "superior", "anos"],
+      "proofMoment": "CONTRACT",
+      "pages": [63, 64]
+    }
+  ],
+  "absent": [
+    {
+      "id": "scrum-master",
+      "keywords": ["scrum master", "service delivery manager"],
+      "description": "Orientador dos times, exercido por profissionais do CIASC (p. 43)"
+    },
+    {
+      "id": "product-owner",
+      "keywords": ["product owner"],
+      "description": "Gestor das ordens de serviço, papel do CIASC"
+    }
+  ]
+}

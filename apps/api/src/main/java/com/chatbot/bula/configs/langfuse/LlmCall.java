@@ -20,6 +20,7 @@ public enum LlmCall {
     ANSWER_REQUIREMENTS("responder-sobre-requisitos"),
     COMPARE_REQUIREMENTS("comparar-requisitos"),
     ANSWER_COMPLIANCE("responder-se-atende"),
+    ANSWER_TEAM("responder-sobre-equipe"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo"),
     READ_WHOLE_FILE("ler-arquivo-inteiro");

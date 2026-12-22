@@ -17,9 +17,13 @@ Categorias:
   CNAE, porte, funcionários e os atestados que já temos. A validade de uma certidão específica,
   mesmo sem dizer "nossa", é COMPANY_PROFILE.
 - REQUIREMENTS: a lista dos documentos de habilitação e das condições de participação de um
-  certame, e a equipe, os cargos, as certificações profissionais ou os atestados que ele pede.
+  certame, com os atestados de capacidade técnica da empresa.
 - COMPLIANCE: se a nossa empresa atende às exigências de um certame, o que falta para se habilitar
   nele, ou se as nossas certidões, atestados, balanço ou índices servem para ele.
+- TEAM: a equipe que um certame exige: os cargos ou perfis dos profissionais, quantos são, a
+  formação, as certificações e a experiência de cada um, ou montar essa equipe. Quantidades de
+  equipamentos, licenças, horas de treinamento, ou de usuários e atendentes que um sistema
+  precisa suportar, são DOCUMENT_QUESTION.
 - CLAUSES_AND_RISKS: analisar ou avaliar cláusulas, penalidades ou riscos de um edital ou contrato
   do certame, dizendo se são pesados, abusivos ou perigosos.
 - INCONSISTENCIES: conferir se o edital e o termo de referência do certame se contradizem.
@@ -46,6 +50,7 @@ Exemplos:
 - "Temos atestado de suporte a usuários?" -> COMPANY_PROFILE
 - "Quando vence a certidão trabalhista?" -> COMPANY_PROFILE
 - "Nossa certidão municipal serve para esse pregão?" -> COMPLIANCE
+- "Monta a equipe que esse pregão pede" -> TEAM
 - "Aqui está o termo de referência" -> OTHER
 - "Boa tarde, segue o arquivo do edital" -> OTHER
 - "Seguem o edital e o TR" -> OTHER

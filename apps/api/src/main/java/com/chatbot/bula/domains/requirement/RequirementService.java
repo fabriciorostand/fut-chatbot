@@ -1,5 +1,7 @@
 package com.chatbot.bula.domains.requirement;
 
+import com.chatbot.bula.domains.requirement.ReadRequirements.ReadRequirement;
+import com.chatbot.bula.domains.requirement.ReadRequirements.ReadTeamRole;
 import com.chatbot.bula.domains.uploadedfile.BiddingFiles;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileEntity;
 import com.chatbot.bula.domains.uploadedfile.UploadedFileRepository;
@@ -10,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -20,41 +23,57 @@ public class RequirementService {
 
     private final UploadedFileRepository uploadedFileRepository;
     private final RequirementRepository requirementRepository;
+    private final TeamRoleRepository teamRoleRepository;
     private final RequirementReader requirementReader;
 
     @Transactional
     public List<RequirementEntity> requirementsOf(BiddingFiles bidding) {
+        readIfNeeded(bidding);
+
+        return requirementRepository.findAllByUploadedFileIdInOrderByPosition(bidding.fileIds());
+    }
+
+    @Transactional
+    public List<TeamRoleEntity> teamRolesOf(BiddingFiles bidding) {
+        readIfNeeded(bidding);
+
+        return teamRoleRepository.findAllByUploadedFileIdInOrderByPosition(bidding.fileIds());
+    }
+
+    private void readIfNeeded(BiddingFiles bidding) {
         List<UploadedFileEntity> files = uploadedFileRepository.findAllById(bidding.fileIds());
 
         if (files.stream().allMatch(UploadedFileEntity::hasReadRequirements)) {
-            return requirementRepository.findAllByUploadedFileIdInOrderByPosition(bidding.fileIds());
+            return;
         }
 
-        return replace(files, requirementReader.read(files));
+        replace(files, requirementReader.read(files));
     }
 
-    private List<RequirementEntity> replace(List<UploadedFileEntity> files, ReadRequirements read) {
+    private void replace(List<UploadedFileEntity> files, ReadRequirements read) {
         Map<String, UploadedFileEntity> filesByLabel = files.stream()
                 .collect(Collectors.toMap(UploadedFileEntity::label, Function.identity()));
         List<RequirementEntity> requirements = IntStream.range(0, read.requirements().size())
-                .mapToObj(position -> toEntity(read.requirements().get(position), position, filesByLabel))
+                .mapToObj(position -> toRequirement(read.requirements().get(position), position, filesByLabel))
+                .toList();
+        List<TeamRoleEntity> teamRoles = IntStream.range(0, read.teamRoles().size())
+                .mapToObj(position -> toTeamRole(read.teamRoles().get(position), position, filesByLabel))
+                .toList();
+        List<UUID> fileIds = files.stream()
+                .map(UploadedFileEntity::getId)
                 .toList();
         Instant readAt = Instant.now();
 
-        requirementRepository.deleteAllByUploadedFileIdIn(filesByLabel.values()
-                .stream()
-                .map(UploadedFileEntity::getId)
-                .toList());
+        requirementRepository.deleteAllByUploadedFileIdIn(fileIds);
+        teamRoleRepository.deleteAllByUploadedFileIdIn(fileIds);
         files.forEach(file -> file.setRequirementsReadAt(readAt));
-
-        return requirementRepository.saveAll(requirements);
+        requirementRepository.saveAll(requirements);
+        teamRoleRepository.saveAll(teamRoles);
     }
 
-    private RequirementEntity toEntity(ReadRequirements.ReadRequirement read,
-                                       int position,
-                                       Map<String, UploadedFileEntity> filesByLabel) {
+    private RequirementEntity toRequirement(ReadRequirement read, int position, Map<String, UploadedFileEntity> filesByLabel) {
         RequirementEntity requirement = new RequirementEntity();
-        requirement.setUploadedFile(fileOf(read, filesByLabel));
+        requirement.setUploadedFile(fileOf(read.file(), read.description(), filesByLabel));
         requirement.setCategory(read.category());
         requirement.setDescription(read.description());
         requirement.setPage(read.page());
@@ -63,11 +82,24 @@ public class RequirementService {
         return requirement;
     }
 
-    private UploadedFileEntity fileOf(ReadRequirements.ReadRequirement read, Map<String, UploadedFileEntity> filesByLabel) {
-        UploadedFileEntity file = filesByLabel.get(read.file());
+    private TeamRoleEntity toTeamRole(ReadTeamRole read, int position, Map<String, UploadedFileEntity> filesByLabel) {
+        TeamRoleEntity teamRole = new TeamRoleEntity();
+        teamRole.setUploadedFile(fileOf(read.file(), read.role(), filesByLabel));
+        teamRole.setRole(read.role());
+        teamRole.setQuantity(read.quantity());
+        teamRole.setQualifications(read.qualifications());
+        teamRole.setProofMoment(read.proofMoment());
+        teamRole.setPage(read.page());
+        teamRole.setPosition(position);
+
+        return teamRole;
+    }
+
+    private UploadedFileEntity fileOf(String label, String item, Map<String, UploadedFileEntity> filesByLabel) {
+        UploadedFileEntity file = filesByLabel.get(label);
 
         if (file == null) {
-            throw new IllegalStateException("Requirement read from unknown file " + read.file() + ": " + read.description());
+            throw new IllegalStateException("Item read from unknown file " + label + ": " + item);
         }
 
         return file;

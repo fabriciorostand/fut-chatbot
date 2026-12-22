@@ -61,6 +61,7 @@ class EvalMatrixTest {
                         "--ai.calls.answer-company-question.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-requirements.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-compliance.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-team.model=llama-3.1-8b-instant",
                         "--ai.calls.classify-request.model=qwen3:4b-instruct"
                 );
     }

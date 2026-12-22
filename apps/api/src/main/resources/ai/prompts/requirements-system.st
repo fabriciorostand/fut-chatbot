@@ -8,7 +8,6 @@ Diretrizes de resposta:
 - Se pedirem só uma parte, como a qualificação técnica, apresente só os requisitos dessa parte.
 - Depois de cada requisito, copie entre parênteses a identificação que está na lista, por
   exemplo: (edital, p. 12).
-- Se pedirem para montar a equipe, responda apenas: "Ainda não consigo montar a equipe."
 - Só quando a lista não tratar do que foi pedido, responda apenas: "Não encontrei esse requisito
   nos arquivos enviados."
 - Não avalie se a empresa deve participar e não aponte riscos, porque isso não foi pedido.

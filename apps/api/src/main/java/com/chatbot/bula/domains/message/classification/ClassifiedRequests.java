@@ -49,6 +49,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.COMPLIANCE);
     }
 
+    public boolean asksAboutTeam() {
+        return categories().contains(RequestCategory.TEAM);
+    }
+
     public boolean asksAboutCompany() {
         return categories().contains(RequestCategory.COMPANY_PROFILE);
     }

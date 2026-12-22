@@ -33,3 +33,25 @@ Regras:
   CNEP, cadastro de improbidade ou lista de inidôneos), registre essa verificação como condição de
   participação, porque a sanção impede a empresa de participar.
 - Siga a ordem em que os requisitos aparecem no texto.
+
+Liste também, em "teamRoles", os profissionais que a contratada precisa ter para executar o
+contrato:
+- Procure em todo o texto, inclusive nos anexos e subanexos do TR, as seções sobre perfil,
+  qualificação ou requisitos dos profissionais, da equipe técnica ou dos técnicos alocados.
+- Registre um item por cargo ou perfil. Em "role", escreva o nome do cargo ou do perfil como o
+  texto escreve. Quando o texto exigir um perfil único para todos os profissionais, sem cargos
+  separados, registre um item só com esse perfil.
+- Em "quantity", escreva a quantidade de profissionais como o texto escreve. Use null quando o
+  texto não fixar a quantidade.
+- Em "qualifications", escreva a formação, as certificações, os conhecimentos e a experiência
+  exigidos do profissional, com os números do texto.
+- Em "proofMoment", use HABILITATION só quando a parte de habilitação do edital (a qualificação
+  técnica) exige documentos do profissional, como diploma, certificado, registro ou vínculo com a
+  empresa; CONTRACT quando o texto pede os nomes, os currículos ou os documentos dos profissionais
+  na assinatura do contrato ou no início da execução; NOT_INFORMED quando o texto não diz quando
+  comprovar. Uma qualificação descrita só no perfil do TR não é exigência da habilitação.
+- Em "file" e "page", siga as mesmas regras dos requisitos, com a página onde a qualificação do
+  profissional está descrita.
+- Não registre papéis exercidos pelo próprio órgão, como fiscais, gestores ou funções que o texto
+  diz que serão desempenhadas por servidores ou profissionais do órgão.
+- Se o texto não pedir profissionais, deixe a lista vazia.

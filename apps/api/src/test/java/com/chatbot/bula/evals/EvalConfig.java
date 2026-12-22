@@ -28,7 +28,8 @@ public record EvalConfig(
             LlmCall.ANSWER_FILE_QUESTION,
             LlmCall.ANSWER_COMPANY_QUESTION,
             LlmCall.ANSWER_REQUIREMENTS,
-            LlmCall.ANSWER_COMPLIANCE
+            LlmCall.ANSWER_COMPLIANCE,
+            LlmCall.ANSWER_TEAM
     );
 
     public String name() {

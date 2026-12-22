@@ -80,7 +80,7 @@
     "message": "que cargos e certificações a equipe precisa ter?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS"
+      "TEAM"
     ]
   },
   {
@@ -363,7 +363,7 @@
     "message": "quantos analistas eles exigem e com qual certificação?",
     "previousAnswer": "",
     "expected": [
-      "REQUIREMENTS"
+      "TEAM"
     ]
   },
   {
