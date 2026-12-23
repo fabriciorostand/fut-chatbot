@@ -72,17 +72,8 @@ public class TeamAnswerer {
 
     private String listOf(List<TeamRoleEntity> roles) {
         return roles.stream()
-                .map(this::describe)
+                .map(TeamRoleEntity::describe)
                 .collect(Collectors.joining("\n\n"));
-    }
-
-    private String describe(TeamRoleEntity role) {
-        String quantity = role.getQuantity() == null ? "não fixada" : role.getQuantity();
-
-        return "## " + role.getRole() + " (" + role.reference().citation() + ")\n"
-                + "- Quantidade: " + quantity + "\n"
-                + "- Qualificações: " + role.getQualifications() + "\n"
-                + "- Quando comprovar: " + role.getProofMoment().getLabel();
     }
 
 }

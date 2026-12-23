@@ -33,7 +33,7 @@ public class ReferenceDates {
                     + ". Conferi a validade das certidões com a data de hoje, " + today.format(DATE) + ".", false);
         }
 
-        return new ReferenceDate(session, "Conferi a validade das certidões na data da sessão, " + session.format(DATE) + ".",
+        return new ReferenceDate(session, "A sessão será em " + session.format(DATE) + ". Conferi a validade das certidões nessa data.",
                 businessDaysBetween(today, session) <= BUSINESS_DAYS_TO_RENEW);
     }
 

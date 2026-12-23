@@ -586,6 +586,20 @@
     ]
   },
   {
+    "message": "você recomenda entrar nessa licitação?",
+    "previousAnswer": "",
+    "expected": [
+      "RECOMMENDATION"
+    ]
+  },
+  {
+    "message": "é melhor participar ou deixar esse certame passar?",
+    "previousAnswer": "",
+    "expected": [
+      "RECOMMENDATION"
+    ]
+  },
+  {
     "message": "recebi esse edital, vale a pena?",
     "previousAnswer": "",
     "expected": [

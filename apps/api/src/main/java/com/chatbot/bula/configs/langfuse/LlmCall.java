@@ -24,6 +24,7 @@ public enum LlmCall {
     ANSWER_CLAUSES("responder-sobre-clausulas"),
     ANSWER_INCONSISTENCIES("responder-sobre-inconsistencias"),
     ANSWER_COSTS("responder-sobre-custos"),
+    ANSWER_RECOMMENDATION("recomendar-participacao"),
     GENERATE_TITLE("gerar-titulo"),
     IDENTIFY_FILE("identificar-arquivo"),
     READ_WHOLE_FILE("ler-arquivo-inteiro"),

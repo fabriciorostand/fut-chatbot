@@ -61,6 +61,7 @@ public class MessageService {
     private final InconsistencyAnswerer inconsistencyAnswerer;
     private final ChallengeAnswerer challengeAnswerer;
     private final CostAnswerer costAnswerer;
+    private final RecommendationAnswerer recommendationAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -210,6 +211,11 @@ public class MessageService {
         if (requests.asksAboutCosts()) {
             String costsQuestion = requests.partAbout(RequestCategory.COSTS, context.getQuestion());
             answers.add(costAnswerer.answer(context, costsQuestion));
+        }
+
+        if (requests.asksForRecommendation()) {
+            String recommendationQuestion = requests.partAbout(RequestCategory.RECOMMENDATION, context.getQuestion());
+            answers.add(recommendationAnswerer.answer(context, recommendationQuestion, files, previousBiddingIds));
         }
 
         if (requests.asksAboutCompany()) {

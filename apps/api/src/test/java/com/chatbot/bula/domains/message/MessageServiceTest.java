@@ -144,7 +144,7 @@ import static org.mockito.Mockito.when;
         CompanyQuestionAnswerer.class, CompanyProfileService.class, CostAnswerer.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
         ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
-        InconsistencyAnswerer.class, ChallengeAnswerer.class, SourceFormatter.class
+        InconsistencyAnswerer.class, ChallengeAnswerer.class, RecommendationAnswerer.class, SourceFormatter.class
 })
 class MessageServiceTest {
 
@@ -204,6 +204,9 @@ class MessageServiceTest {
 
     @MockitoBean(name = "costsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient costsChatClient;
+
+    @MockitoBean(name = "recommendationChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient recommendationChatClient;
 
     @MockitoBean(name = "requirementsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient requirementsChatClient;
@@ -345,14 +348,14 @@ class MessageServiceTest {
 
     @Test
     void warnsAboutUnavailableRequestWithoutAskingTheModel() {
-        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.RECOMMENDATION);
+        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.SIMILAR_BIDDINGS);
         nameChat();
-        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quem ganhou e vale a pena?", null));
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quem ganhou e tem algum parecido?", null));
 
-        String warning = "Ainda não consigo consultar resultados e propostas antigas; recomendar a participação em um certame.";
+        String warning = "Ainda não consigo consultar resultados e propostas antigas; encontrar certames semelhantes.";
         assertThat(contentsOf(result)).containsExactly(warning, "");
         assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
-                .containsExactly("Quem ganhou e vale a pena?", warning);
+                .containsExactly("Quem ganhou e tem algum parecido?", warning);
         verifyNoInteractions(chatClient);
     }
 
@@ -759,6 +762,63 @@ class MessageServiceTest {
     }
 
     @Test
+    void recommendsWithTheWholeAnalysisOfTheBidding() throws IOException {
+        UUID costSheet = uploadCostSheet("planilha-linhares-ficticia.xlsx");
+        BiddingEntity bidding = biddingOf("05");
+        bidding.setEstimatedValue(new BigDecimal("72571.00"));
+        entityManager.find(UploadedFileEntity.class, costSheet).setBidding(bidding);
+        UUID notice = upload("edital.pdf", "Habilitação", UploadedFileType.NOTICE, bidding);
+        classifyAs(RequestCategory.RECOMMENDATION);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(
+                List.of(new ReadRequirements.ReadRequirement("edital", RequirementCategory.TECHNICAL, "Atestado de 60 licenças.", 13)),
+                List.of(
+                        new ReadRequirements.ReadTeamRole("edital", "Gerente", "1", "Superior em TI.", ProofMoment.HABILITATION, 14),
+                        new ReadRequirements.ReadTeamRole("edital", "Analista", "2", "Superior em TI.", ProofMoment.CONTRACT, 63)
+                )));
+        when(requirementComparer.compare(anyString(), anyString(), anyList())).thenReturn(new ReadComparisons(List.of(
+                new ReadComparisons.ReadComparison(1, ComplianceSituation.FAILS, "Nenhum atestado de licenças.")
+        )));
+        when(clauseService.clausesOf(any(BiddingFiles.class))).thenReturn(List.of(
+                clause(ClauseTopic.PAYMENT, "Pagamento em 30 dias.", 28, RiskLevel.NORMAL, "Dentro de 30 dias.", null),
+                clause(ClauseTopic.PENALTIES, "Mora de 0,5% ao dia.", 31, RiskLevel.HEAVY, "Passa de 0,33% ao dia.", null)
+        ));
+        when(inconsistencyService.inconsistenciesOf(any(BiddingFiles.class))).thenReturn(List.of(
+                inconsistency("Garantia contratual", 35, "Garantia de 5%.", null, null)
+        ));
+        recommend("Não participe: falta o atestado (edital, p. 13). A mora é alta (edital, p. 31).");
+
+        MessageResponse last = messageService.sendFirstMessage(new MessageRequest("Vale a pena participar?", Set.of(notice, costSheet))).stream()
+                .blockLast();
+
+        assertThat(last.sources()).containsExactly("edital.pdf, p. 13", "edital.pdf, p. 31", "planilha-linhares-ficticia.xlsx");
+        assertThat(recommendationParamSent("conference")).contains("Atestado de 60 licenças. Motivo: Nenhum atestado de licenças. (edital, p. 13)");
+        assertThat(recommendationParamSent("habilitationRoles")).contains("Gerente (edital, p. 14)").doesNotContain("Analista");
+        assertThat(recommendationParamSent("clauses")).isEqualTo(
+                "- Multas e sanções (edital, p. 31): Mora de 0,5% ao dia. Motivo: Passa de 0,33% ao dia. Avaliação: Pesada.");
+        assertThat(recommendationParamSent("inconsistencies")).startsWith("## Garantia contratual");
+        assertThat(recommendationParamSent("bids")).contains("R$ 91.052,91, R$ 18.481,91 acima do valor estimado").doesNotContain("Mão de obra:");
+    }
+
+    @Test
+    void recommendsWithoutACostSheet() throws IOException {
+        UUID notice = upload("edital.pdf", "Habilitação", UploadedFileType.NOTICE, biddingOf("05"));
+        classifyAs(RequestCategory.RECOMMENDATION);
+        when(requirementReader.read(anyList())).thenReturn(new ReadRequirements(List.of(), List.of()));
+        when(requirementComparer.compare(anyString(), anyString(), anyList())).thenReturn(new ReadComparisons(List.of()));
+        when(clauseService.clausesOf(any(BiddingFiles.class))).thenReturn(List.of());
+        when(inconsistencyService.inconsistenciesOf(any(BiddingFiles.class))).thenReturn(List.of());
+        recommend("Participe com ressalvas: falta a planilha.");
+
+        MessageResponse last = messageService.sendFirstMessage(new MessageRequest("Vale a pena participar?", Set.of(notice))).stream()
+                .blockLast();
+
+        assertThat(last.sources()).isEmpty();
+        assertThat(recommendationParamSent("session")).startsWith("O certame não informa a data da sessão.");
+        assertThat(recommendationParamSent("habilitationRoles")).isEqualTo("nenhuma");
+        assertThat(recommendationParamSent("bids")).startsWith("nenhuma planilha deste certame foi enviada");
+    }
+
+    @Test
     void remembersFilesSentEarlierInTheChat() throws IOException {
         UUID notice = upload("edital.pdf", "Visita técnica");
         classifyAs(RequestCategory.DOCUMENT_QUESTION);
@@ -1048,6 +1108,26 @@ class MessageServiceTest {
 
         when(challengeDraftingChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private void recommend(String answer) {
+        nameChat();
+
+        when(recommendationChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private String recommendationParamSent(String name) {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(recommendationChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, name).toString())
+                .findFirst()
+                .orElseThrow();
     }
 
     private void answerInconsistencies(String answer) {

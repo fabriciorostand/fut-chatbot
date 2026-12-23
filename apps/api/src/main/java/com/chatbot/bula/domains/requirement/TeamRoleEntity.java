@@ -51,6 +51,13 @@ public class TeamRoleEntity {
     @Column(name = "position", nullable = false)
     private int position;
 
+    public String describe() {
+        return "## " + role + " (" + reference().citation() + ")\n"
+                + "- Quantidade: " + (quantity == null ? "não fixada" : quantity) + "\n"
+                + "- Qualificações: " + qualifications + "\n"
+                + "- Quando comprovar: " + proofMoment.getLabel();
+    }
+
     public PageReference reference() {
         return new PageReference(uploadedFile.getName(), uploadedFile.label(), page);
     }

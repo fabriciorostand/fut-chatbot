@@ -70,6 +70,15 @@ public class CostSheetService {
     }
 
     @Transactional(readOnly = true)
+    public Optional<DescribedCostSheet> bidsOf(BiddingFiles bidding, UUID chatId) {
+        return lastOfEachBidding(chatId)
+                .stream()
+                .filter(costSheet -> bidding.includes(costSheet.getUploadedFile()))
+                .map(costSheet -> new DescribedCostSheet(costSheet.getUploadedFile(), bidsOf(costSheet)))
+                .findFirst();
+    }
+
+    @Transactional(readOnly = true)
     public String describe(UploadedFileEntity uploadedFile) {
         return costSheetRepository.findByUploadedFileId(uploadedFile.getId())
                 .map(costSheetDescription::of)
@@ -87,8 +96,12 @@ public class CostSheetService {
     private String describeForAnswer(CostSheetEntity costSheet) {
         return String.join("\n\n",
                 costSheetDescription.of(costSheet),
-                costSheetDescription.bidsOf(costSheet, companyProfileService.minimumProfits(), estimatedValueOf(costSheet)),
+                bidsOf(costSheet),
                 costSheetDescription.comparedWithFloors(costSheet, collectiveAgreementService.floorsInForce()));
+    }
+
+    private String bidsOf(CostSheetEntity costSheet) {
+        return costSheetDescription.bidsOf(costSheet, companyProfileService.minimumProfits(), estimatedValueOf(costSheet));
     }
 
     private BigDecimal estimatedValueOf(CostSheetEntity costSheet) {

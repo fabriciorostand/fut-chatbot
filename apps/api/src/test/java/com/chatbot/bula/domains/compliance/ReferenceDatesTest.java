@@ -22,7 +22,7 @@ class ReferenceDatesTest {
         ReferenceDate date = referenceDates.of(biddingWithSessionAt(LocalDateTime.of(2027, 2, 10, 9, 0)));
 
         assertThat(date).isEqualTo(new ReferenceDate(LocalDate.of(2027, 2, 10),
-                "Conferi a validade das certidões na data da sessão, 10/02/2027.", false));
+                "A sessão será em 10/02/2027. Conferi a validade das certidões nessa data.", false));
     }
 
     @Test

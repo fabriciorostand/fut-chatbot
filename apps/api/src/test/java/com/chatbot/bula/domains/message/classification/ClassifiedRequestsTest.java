@@ -10,7 +10,7 @@ import static com.chatbot.bula.domains.message.classification.RequestCategory.DO
 import static com.chatbot.bula.domains.message.classification.RequestCategory.LEGAL;
 import static com.chatbot.bula.domains.message.classification.RequestCategory.OTHER;
 import static com.chatbot.bula.domains.message.classification.RequestCategory.PAST_RESULTS;
-import static com.chatbot.bula.domains.message.classification.RequestCategory.RECOMMENDATION;
+import static com.chatbot.bula.domains.message.classification.RequestCategory.SIMILAR_BIDDINGS;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ClassifiedRequestsTest {
@@ -43,7 +43,7 @@ class ClassifiedRequestsTest {
 
     @Test
     void listsEachUnavailableCategoryOnce() {
-        assertThat(requests(PAST_RESULTS, LEGAL, PAST_RESULTS, RECOMMENDATION).unavailable()).containsExactly(PAST_RESULTS, RECOMMENDATION);
+        assertThat(requests(PAST_RESULTS, LEGAL, PAST_RESULTS, SIMILAR_BIDDINGS).unavailable()).containsExactly(PAST_RESULTS, SIMILAR_BIDDINGS);
     }
 
     @Test

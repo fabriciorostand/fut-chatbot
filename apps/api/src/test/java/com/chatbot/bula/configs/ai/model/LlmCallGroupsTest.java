@@ -48,6 +48,8 @@ class LlmCallGroupsTest {
             Map.entry("AI_ANSWER_MODEL", "resposta"),
             Map.entry("AI_ANSWER_COSTS_PROVIDER", "gemini"),
             Map.entry("AI_ANSWER_COSTS_MODEL", "custos"),
+            Map.entry("AI_ANSWER_RECOMMENDATION_PROVIDER", "gemini"),
+            Map.entry("AI_ANSWER_RECOMMENDATION_MODEL", "recomendador"),
             Map.entry("AI_READING_PROVIDER", "gemini"),
             Map.entry("AI_READING_MODEL", "leitura")
     );
@@ -66,6 +68,7 @@ class LlmCallGroupsTest {
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_CLAUSES));
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_INCONSISTENCIES));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "custos", null), properties.settingsOf(LlmCall.ANSWER_COSTS));
+        assertEquals(new LlmCallSettings(AiProvider.GEMINI, "recomendador", null), properties.settingsOf(LlmCall.ANSWER_RECOMMENDATION));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "comparador", 3000), properties.settingsOf(LlmCall.COMPARE_REQUIREMENTS));
         assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "interno", null), properties.settingsOf(LlmCall.UNDERSTAND_CHALLENGE));
         assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "interno", null), properties.settingsOf(LlmCall.READ_CHALLENGE_DEADLINE));
