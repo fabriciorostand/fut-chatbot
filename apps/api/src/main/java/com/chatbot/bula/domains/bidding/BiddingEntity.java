@@ -50,6 +50,9 @@ public class BiddingEntity {
     @Column(name = "session_at")
     private Instant sessionAt;
 
+    @Column(name = "pncp_number", length = 40)
+    private String pncpNumber;
+
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -59,6 +62,10 @@ public class BiddingEntity {
         String identifier = number == null ? "processo " + processNumber : number + "/" + year;
 
         return label + " " + identifier + " - " + agencyName;
+    }
+
+    public String description() {
+        return object == null ? label() : label() + " - " + object;
     }
 
 }

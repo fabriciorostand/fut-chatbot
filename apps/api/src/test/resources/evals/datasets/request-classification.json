@@ -416,6 +416,68 @@
     ]
   },
   {
+    "message": "já saiu o vencedor desse pregão?",
+    "previousAnswer": "",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "Quem ganhou essa licitação e por quanto?",
+    "previousAnswer": "",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "a do sul",
+    "previousQuestion": "Quem ganhou o pregão 90001/2025 do INSS?",
+    "previousAnswer": "De qual destes pregões 90001/2025 do INSS você quer o resultado?\n- Superintendência Regional Sudeste II (MG), manutenção predial, PNCP 29979036000140-1-000059/2025\n- Superintendência Regional Sul (SC), limpeza, PNCP 29979036000140-1-000062/2025",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "o segundo",
+    "previousQuestion": "Quem ganhou o pregão 90001/2025 do INSS?",
+    "previousAnswer": "De qual destes pregões 90001/2025 do INSS você quer o resultado?\n- Superintendência Regional Sudeste II (MG), manutenção predial, PNCP 29979036000140-1-000059/2025\n- Superintendência Regional Sul (SC), limpeza, PNCP 29979036000140-1-000062/2025",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "pregão 90001/2025",
+    "previousQuestion": "quem ganhou a licitação do INSS?",
+    "previousAnswer": "É preciso informar o órgão, a modalidade, o número e o ano, ou então o número de controle do PNCP para localizar a licitação do INSS.",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "e quem ganhou o pregão 5/2026 da UFES?",
+    "previousQuestion": "quem ganhou o pregão 5/2026 do SAAE de Linhares?",
+    "previousAnswer": "A MONITCALL venceu os 4 itens por R$ 55.980,50 no total.",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "quanto ficou a licença por mês?",
+    "previousQuestion": "Quem ganhou?",
+    "previousAnswer": "O vencedor foi a MONITCALL SOFTWARE E TELECOM LTDA, por R$ 55.980,50.",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
+    "message": "e o item 3, quem levou?",
+    "previousQuestion": "Quem ganhou essa licitação?",
+    "previousAnswer": "O certame foi vencido pela ONE LINEA TELECOM LTDA., com total de R$ 21.345.132,10.",
+    "expected": [
+      "PAST_RESULTS"
+    ]
+  },
+  {
     "message": "qual foi o valor vencedor do pregão 12/2025 de Santos?",
     "previousAnswer": "",
     "expected": [

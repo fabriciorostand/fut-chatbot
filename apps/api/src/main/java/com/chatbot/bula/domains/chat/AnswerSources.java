@@ -28,7 +28,11 @@ public class AnswerSources {
                 .filter(name -> chatRequest.getAnswer().indexOf(name) >= 0)
                 .map(name -> "Convenção coletiva " + name);
 
-        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), collectiveAgreement, profile)
+        Stream<String> pncp = chatRequest.getPncpNumbers()
+                .stream()
+                .map(number -> "PNCP " + number);
+
+        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), collectiveAgreement, pncp, profile)
                 .flatMap(sources -> sources)
                 .distinct()
                 .toList();

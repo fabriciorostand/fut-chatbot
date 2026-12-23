@@ -62,6 +62,7 @@ public class MessageService {
     private final ChallengeAnswerer challengeAnswerer;
     private final CostAnswerer costAnswerer;
     private final RecommendationAnswerer recommendationAnswerer;
+    private final ResultAnswerer resultAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -93,7 +94,7 @@ public class MessageService {
         pendingQuestion.ifPresent(context::setResumedQuestion);
 
         boolean hasFiles = !files.isEmpty() || uploadedFileService.existsInChat(chatId);
-        ClassifiedRequests requests = classify(context.getQuestion(), previousAnswerIn(chat), hasFiles);
+        ClassifiedRequests requests = classify(context.getQuestion(), previousQuestionIn(lastMessages), previousAnswerIn(chat), hasFiles);
 
         saveMessage(chat, MessageSender.USER, request.message(), files);
 
@@ -102,7 +103,7 @@ public class MessageService {
 
     private FirstMessageResult startChat(ChatRequestContext context, Set<UUID> fileIds) {
         List<UploadedFileEntity> files = uploadedFileService.findAllById(fileIds);
-        ClassifiedRequests requests = classify(context.getQuestion(), "", !files.isEmpty());
+        ClassifiedRequests requests = classify(context.getQuestion(), "", "", !files.isEmpty());
         String title = onlyPresentsFiles(files, requests)
                 ? chatService.generateTitle(uploadedFileService.excerptOf(fileIds))
                 : chatService.generateTitle(context.getQuestion());
@@ -124,12 +125,12 @@ public class MessageService {
         return uploadedFileService.linkTermsInChat(chat.getId());
     }
 
-    private ClassifiedRequests classify(String question, String previousAnswer, boolean hasFiles) {
+    private ClassifiedRequests classify(String question, String previousQuestion, String previousAnswer, boolean hasFiles) {
         if (question.isBlank()) {
             return new ClassifiedRequests(List.of());
         }
 
-        return requestClassifier.classify(question, previousAnswer, hasFiles);
+        return requestClassifier.classify(question, previousQuestion, previousAnswer, hasFiles);
     }
 
     private boolean onlyPresentsFiles(List<UploadedFileEntity> files, ClassifiedRequests requests) {
@@ -218,6 +219,11 @@ public class MessageService {
             answers.add(recommendationAnswerer.answer(context, recommendationQuestion, files, previousBiddingIds));
         }
 
+        if (requests.asksAboutResults()) {
+            String resultsQuestion = requests.partAbout(RequestCategory.PAST_RESULTS, context.getQuestion());
+            answers.add(resultAnswerer.answer(context, resultsQuestion, files, previousBiddingIds));
+        }
+
         if (requests.asksAboutCompany()) {
             String companyQuestion = requests.partAbout(RequestCategory.COMPANY_PROFILE, context.getQuestion());
             answers.add(companyQuestionAnswerer.answer(context, companyQuestion));
@@ -230,6 +236,14 @@ public class MessageService {
         return answers.stream()
                 .reduce((first, second) -> first.concatWith(Flux.just("\n\n")).concatWith(second))
                 .orElseThrow();
+    }
+
+    private String previousQuestionIn(List<MessageEntity> lastMessages) {
+        return lastMessages.stream()
+                .filter(message -> message.getSender() == MessageSender.USER)
+                .findFirst()
+                .map(MessageEntity::getContent)
+                .orElse("");
     }
 
     private String previousAnswerIn(ChatEntity chat) {

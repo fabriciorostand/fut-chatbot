@@ -67,11 +67,13 @@ critério de julgamento?", "quando sai o pagamento?", "quantos computadores são
 aceitam pedido de esclarecimento nesse pregão?". Continua LEGAL a mensagem que pergunta um
 conceito, cita uma lei ou pergunta o que é permitido em geral.
 
+Pergunta anterior do usuário: "{previousQuestion}"
 Última resposta do assistente: "{previousAnswer}"
 Use essa resposta só quando a mensagem continuar o assunto dela. Se ela trata de lei, a
 continuação é LEGAL; se trata da nossa empresa, é COMPANY_PROFILE; se trata de um edital, é
 DOCUMENT_QUESTION, a não ser que a mensagem peça outra coisa. Se ela pergunta se deve redigir uma
-petição e a mensagem confirma, é CHALLENGE.
+petição e a mensagem confirma, é CHALLENGE. Se ela pergunta de qual certame é o resultado ou pede
+dados para localizar o certame, e a mensagem responde, é PAST_RESULTS.
 
 Mensagem: "{question}"
 

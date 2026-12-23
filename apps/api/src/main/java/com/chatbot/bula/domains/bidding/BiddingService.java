@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -25,15 +26,43 @@ public class BiddingService {
         biddingRepository.waitForOtherRegistrations();
 
         BiddingEntity identified = biddingMapper.toEntity(details);
-        BiddingEntity bidding = biddingRepository.findByNumberOrProcess(details.number(), details.year(), details.processNumber())
-                .stream()
-                .filter(registered -> isSameModality(registered, identified))
+        BiddingEntity bidding = registeredLike(identified)
+                .filter(registered -> registered.getPncpNumber() == null || isSameProcess(registered, identified))
                 .filter(registered -> isSameAgency(registered, identified))
                 .findFirst()
                 .map(registered -> update(registered, identified, fromNotice))
                 .orElse(identified);
 
         return Optional.of(biddingRepository.save(bidding));
+    }
+
+    @Transactional
+    public BiddingEntity registerPublished(BiddingDetails details) {
+        biddingRepository.waitForOtherRegistrations();
+
+        BiddingEntity published = biddingMapper.toEntity(details);
+        BiddingEntity bidding = registeredLike(published)
+                .filter(registered -> isSameProcess(registered, published))
+                .filter(registered -> isSameAgency(registered, published))
+                .findFirst()
+                .map(registered -> update(registered, published, false))
+                .orElse(published);
+
+        return biddingRepository.save(bidding);
+    }
+
+    private Stream<BiddingEntity> registeredLike(BiddingEntity bidding) {
+        return biddingRepository.findByNumberOrProcess(bidding.getNumber(), bidding.getYear(), bidding.getProcessNumber())
+                .stream()
+                .filter(registered -> isSameModality(registered, bidding));
+    }
+
+    private boolean isSameProcess(BiddingEntity registered, BiddingEntity identified) {
+        if (registered.getProcessNumber() == null || identified.getProcessNumber() == null) {
+            return true;
+        }
+
+        return NumberParts.of(registered.getProcessNumber()).startsLike(NumberParts.of(identified.getProcessNumber()));
     }
 
     private boolean isSameModality(BiddingEntity registered, BiddingEntity identified) {

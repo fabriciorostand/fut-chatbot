@@ -26,7 +26,7 @@ public record BiddingFiles(
             return new BiddingFiles(null, label, label, fileIds);
         }
 
-        return new BiddingFiles(bidding, bidding.label(), descriptionOf(bidding), fileIds);
+        return new BiddingFiles(bidding, bidding.label(), bidding.description(), fileIds);
     }
 
     public boolean includes(UploadedFileEntity file) {
@@ -35,14 +35,6 @@ public record BiddingFiles(
         }
 
         return bidding != null && file.getBidding() != null && bidding.getId().equals(file.getBidding().getId());
-    }
-
-    private static String descriptionOf(BiddingEntity bidding) {
-        if (bidding.getObject() == null) {
-            return bidding.label();
-        }
-
-        return bidding.label() + " - " + bidding.getObject();
     }
 
 }

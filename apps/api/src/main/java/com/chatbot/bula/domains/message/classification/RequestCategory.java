@@ -18,7 +18,7 @@ public enum RequestCategory {
     CHALLENGE("redigir impugnações e pedidos de esclarecimento", true),
     COSTS("consultar os custos e o preço da planilha", true),
     RECOMMENDATION("recomendar a participação em um certame", true),
-    PAST_RESULTS("consultar resultados e propostas antigas", false),
+    PAST_RESULTS("consultar o resultado de um certame", true),
     SIMILAR_BIDDINGS("encontrar certames semelhantes", false),
     OTHER("conversar sobre outros assuntos", true);
 

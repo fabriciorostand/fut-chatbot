@@ -17,11 +17,12 @@ public class RequestClassifier {
     private final ChatClient classificationChatClient;
     private final PromptTemplate requestClassificationTemplate;
 
-    public ClassifiedRequests classify(String question, String previousAnswer, boolean hasFiles) {
+    public ClassifiedRequests classify(String question, String previousQuestion, String previousAnswer, boolean hasFiles) {
         String answerBeginning = previousAnswer.substring(0, Math.min(previousAnswer.length(), PREVIOUS_ANSWER_LENGTH));
 
         Map<String, Object> values = Map.of(
                 "question", question,
+                "previousQuestion", previousQuestion,
                 "previousAnswer", answerBeginning,
                 "files", hasFiles ? "sim" : "não"
         );

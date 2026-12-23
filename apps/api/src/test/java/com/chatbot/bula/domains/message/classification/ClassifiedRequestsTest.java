@@ -43,7 +43,7 @@ class ClassifiedRequestsTest {
 
     @Test
     void listsEachUnavailableCategoryOnce() {
-        assertThat(requests(PAST_RESULTS, LEGAL, PAST_RESULTS, SIMILAR_BIDDINGS).unavailable()).containsExactly(PAST_RESULTS, SIMILAR_BIDDINGS);
+        assertThat(requests(SIMILAR_BIDDINGS, LEGAL, PAST_RESULTS, SIMILAR_BIDDINGS).unavailable()).containsExactly(SIMILAR_BIDDINGS);
     }
 
     @Test

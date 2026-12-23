@@ -79,6 +79,19 @@ class BiddingServiceTest {
     }
 
     @Test
+    void separatesPublishedBiddingsOfTheSameAgencyByTheProcess() {
+        BiddingEntity south = biddingService.registerPublished(published("35014.000001/2025-11"));
+        BiddingEntity north = biddingService.registerPublished(published("35014.000002/2025-22"));
+        south.setPncpNumber("29979036000140-1-000044/2025");
+        north.setPncpNumber("29979036000140-1-000031/2025");
+
+        BiddingEntity notice = register(CITY_HALL, CITY_HALL_CNPJ, "Pregão Eletrônico", "5", "35014.000002/2025");
+
+        assertThat(notice).isEqualTo(north);
+        assertThat(biddingRepository.count()).isEqualTo(2);
+    }
+
+    @Test
     void separatesModalitiesWithTheSameNumber() {
         register(CITY_HALL, null, "Pregão Eletrônico", "5", null);
         register(CITY_HALL, null, "Concorrência", "5", null);
@@ -105,6 +118,10 @@ class BiddingServiceTest {
         assertThat(bidding.getObject()).isEqualTo("Suporte técnico e nuvem");
         assertThat(bidding.getEstimatedValue()).isEqualByComparingTo("100.00");
         assertThat(biddingRepository.count()).isEqualTo(1);
+    }
+
+    private BiddingDetails published(String processNumber) {
+        return new BiddingDetails(CITY_HALL, CITY_HALL_CNPJ, "Pregão Eletrônico", "5", 2026, processNumber, null, null, null);
     }
 
     private BiddingEntity register(String agencyName, String cnpj, String modality, String number, String processNumber) {

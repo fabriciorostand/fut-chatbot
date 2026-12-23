@@ -1,5 +1,6 @@
 package com.chatbot.bula.domains.bidding;
 
+import com.chatbot.bula.domains.biddingresult.pncp.PncpPurchase;
 import com.chatbot.bula.domains.uploadedfile.identification.ExtractedBidding;
 
 import java.math.BigDecimal;
@@ -36,6 +37,20 @@ public record BiddingDetails(
                 filled(bidding.object(), Integer.MAX_VALUE),
                 money(estimatedValue),
                 sessionAt(bidding.sessionAt())
+        );
+    }
+
+    public static BiddingDetails of(PncpPurchase purchase) {
+        return new BiddingDetails(
+                filled(purchase.agency().name(), 255),
+                cnpj(purchase.agency().cnpj()),
+                filled(purchase.modality().replace(" - ", " "), 60),
+                number(purchase.number()),
+                purchase.year(),
+                filled(purchase.process(), 50),
+                filled(purchase.object(), Integer.MAX_VALUE),
+                null,
+                null
         );
     }
 

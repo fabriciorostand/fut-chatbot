@@ -55,7 +55,7 @@ class RequestEval {
         new EvalDataset(new KnowledgeBase()).cases()
                 .stream()
                 .map(legal -> legal.questions().get(0))
-                .map(question -> new RequestCase(question, "", List.of(RequestCategory.LEGAL)))
+                .map(question -> new RequestCase(question, "", "", List.of(RequestCategory.LEGAL)))
                 .forEach(cases::add);
 
         return cases;
@@ -66,7 +66,7 @@ class RequestEval {
 
         return fileQuestions.stream()
                 .map(fileQuestion -> fileQuestion.turns().get(0).question())
-                .map(question -> new RequestCase(question, "", List.of(RequestCategory.DOCUMENT_QUESTION)))
+                .map(question -> new RequestCase(question, "", "", List.of(RequestCategory.DOCUMENT_QUESTION)))
                 .toList();
     }
 
@@ -87,7 +87,7 @@ class RequestEval {
         int rightPath = 0;
 
         for (RequestCase requestCase : cases) {
-            ClassifiedRequests classified = classifier.classify(requestCase.message(), requestCase.previousAnswer(), hasFiles);
+            ClassifiedRequests classified = classifier.classify(requestCase.message(), requestCase.previousQuestion(), requestCase.previousAnswer(), hasFiles);
 
             if (relevant(classified.categories()).equals(relevant(requestCase.expected()))) {
                 exact++;

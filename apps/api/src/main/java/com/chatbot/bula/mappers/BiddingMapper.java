@@ -14,6 +14,7 @@ public interface BiddingMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "createdAt", ignore = true)
+    @Mapping(target = "pncpNumber", ignore = true)
     BiddingEntity toEntity(BiddingDetails details);
 
     @Mapping(target = "id", ignore = true)

@@ -67,6 +67,7 @@ class LlmCallGroupsTest {
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", null), properties.settingsOf(LlmCall.ANSWER_TEAM));
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_CLAUSES));
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_INCONSISTENCIES));
+        assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", null), properties.settingsOf(LlmCall.ANSWER_RESULTS));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "custos", null), properties.settingsOf(LlmCall.ANSWER_COSTS));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "recomendador", null), properties.settingsOf(LlmCall.ANSWER_RECOMMENDATION));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "comparador", 3000), properties.settingsOf(LlmCall.COMPARE_REQUIREMENTS));

@@ -3,6 +3,13 @@ package com.chatbot.bula.domains.message;
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.biddingresult.AskedBidding;
+import com.chatbot.bula.domains.biddingresult.AskedBiddingReader;
+import com.chatbot.bula.domains.biddingresult.BiddingOutcome;
+import com.chatbot.bula.domains.biddingresult.BiddingOutcomeDescription;
+import com.chatbot.bula.domains.biddingresult.BiddingResultEntity;
+import com.chatbot.bula.domains.biddingresult.BiddingResultService;
+import com.chatbot.bula.domains.biddingresult.OutcomeStatus;
 import com.chatbot.bula.domains.challenge.ChallengeDeadline;
 import com.chatbot.bula.domains.challenge.ChallengeMaterial;
 import com.chatbot.bula.domains.challenge.ChallengePreparer;
@@ -57,6 +64,7 @@ import com.chatbot.bula.domains.uploadedfile.chunk.FileChunkIndex;
 import com.chatbot.bula.domains.uploadedfile.chunk.PageCitations;
 import com.chatbot.bula.domains.uploadedfile.chunk.PageReference;
 import com.chatbot.bula.domains.uploadedfile.identification.FileIdentifier;
+import com.chatbot.bula.domains.uploadedfile.identification.IdentificationModel;
 import com.chatbot.bula.domains.uploadedfile.identification.TermsMatcher;
 import com.chatbot.bula.evals.EvalDatabase;
 import com.chatbot.bula.mappers.BiddingMapperImpl;
@@ -124,6 +132,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -144,7 +153,8 @@ import static org.mockito.Mockito.when;
         CompanyQuestionAnswerer.class, CompanyProfileService.class, CostAnswerer.class,
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
         ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
-        InconsistencyAnswerer.class, ChallengeAnswerer.class, RecommendationAnswerer.class, SourceFormatter.class
+        InconsistencyAnswerer.class, ChallengeAnswerer.class, RecommendationAnswerer.class,
+        ResultAnswerer.class, BiddingOutcomeDescription.class, SourceFormatter.class
 })
 class MessageServiceTest {
 
@@ -207,6 +217,18 @@ class MessageServiceTest {
 
     @MockitoBean(name = "recommendationChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient recommendationChatClient;
+
+    @MockitoBean(name = "resultsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient resultsChatClient;
+
+    @MockitoBean
+    private BiddingResultService biddingResultService;
+
+    @MockitoBean
+    private AskedBiddingReader askedBiddingReader;
+
+    @MockitoBean
+    private IdentificationModel identificationModel;
 
     @MockitoBean(name = "requirementsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
     private ChatClient requirementsChatClient;
@@ -348,24 +370,89 @@ class MessageServiceTest {
 
     @Test
     void warnsAboutUnavailableRequestWithoutAskingTheModel() {
-        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.SIMILAR_BIDDINGS);
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS);
         nameChat();
-        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quem ganhou e tem algum parecido?", null));
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Tem algum parecido?", null));
 
-        String warning = "Ainda não consigo consultar resultados e propostas antigas; encontrar certames semelhantes.";
+        String warning = "Ainda não consigo encontrar certames semelhantes.";
         assertThat(contentsOf(result)).containsExactly(warning, "");
         assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
-                .containsExactly("Quem ganhou e tem algum parecido?", warning);
+                .containsExactly("Tem algum parecido?", warning);
         verifyNoInteractions(chatClient);
     }
 
     @Test
     void answersLegalPartAndWarnsAboutTheRest() {
-        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.LEGAL);
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS, RequestCategory.LEGAL);
         answerQuestion("O reajuste é anual.");
 
-        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Quem ganhou e o que é reajuste?", null))))
-                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo consultar resultados e propostas antigas.", "");
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem algum parecido e o que é reajuste?", null))))
+                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo encontrar certames semelhantes.", "");
+    }
+
+    @Test
+    void answersWhoWonFromThePortal() throws IOException {
+        BiddingEntity bidding = biddingOf("5");
+        bidding.setPncpNumber("27834977000160-1-000024/2026");
+        UUID notice = upload("edital.pdf", "Edital", UploadedFileType.NOTICE, bidding);
+        classifyAs(RequestCategory.PAST_RESULTS);
+        answerResults("A MONITCALL venceu por R$ 46.680,00.");
+        when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.published(List.of(resultOf("MONITCALL", "46680"))));
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Quem ganhou?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("A MONITCALL venceu por R$ 46.680,00.", List.of(), false),
+                new MessageResponse("", List.of("PNCP 27834977000160-1-000024/2026"), true)
+        );
+        assertThat(outcomeSent()).contains("- MONITCALL (CNPJ 03.063.803/0001-83): total R$ 46.680,00");
+    }
+
+    @Test
+    void explainsWhenThereIsNoWinnerYet() throws IOException {
+        UUID notice = upload("edital.pdf", "Edital", UploadedFileType.NOTICE, biddingOf("5"));
+        classifyAs(RequestCategory.PAST_RESULTS);
+        answerResults("Ainda não há vencedor.");
+        when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.without(OutcomeStatus.WITHOUT_WINNER));
+
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Quem ganhou?", Set.of(notice))).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).last().isEqualTo(new MessageResponse("", List.of(), true));
+        assertThat(outcomeSent()).isEqualTo("O certame está no PNCP, mas ainda não há vencedor publicado.");
+    }
+
+    @Test
+    void answersWhoWonABiddingWithoutFiles() {
+        BiddingEntity bidding = biddingOf("5");
+        bidding.setPncpNumber("27834977000160-1-000024/2026");
+        classifyAs(RequestCategory.PAST_RESULTS);
+        answerResults("A MONITCALL venceu.");
+        AskedBidding asked = asksAbout("5/2026");
+        BiddingResultEntity result = resultOf("MONITCALL", "46680");
+        result.setBidding(bidding);
+        when(biddingResultService.outcomeOf(asked)).thenReturn(BiddingOutcome.published(List.of(result)));
+
+        FirstMessageResult answer = messageService.sendFirstMessage(new MessageRequest("Quem ganhou o pregão 5/2026 do SAAE?", null));
+
+        assertThat(answer.stream().collectList().block()).last()
+                .isEqualTo(new MessageResponse("", List.of("PNCP 27834977000160-1-000024/2026"), true));
+    }
+
+    @Test
+    void consultsTheAskedBiddingWhenTheFileIsAboutAnother() throws IOException {
+        UUID notice = upload("edital.pdf", "Edital", UploadedFileType.NOTICE, biddingOf("5"));
+        classifyAs(RequestCategory.PAST_RESULTS);
+        answerResults("Não encontrei esse certame.");
+        AskedBidding asked = asksAbout("90001/2025");
+        when(biddingResultService.outcomeOf(asked)).thenReturn(BiddingOutcome.without(OutcomeStatus.NOT_FOUND));
+
+        contentsOf(messageService.sendFirstMessage(new MessageRequest("Quem ganhou o pregão 90001/2025 do INSS?", Set.of(notice))));
+
+        verify(biddingResultService, never()).outcomeOf(any(BiddingEntity.class));
     }
 
     @Test
@@ -486,7 +573,7 @@ class MessageServiceTest {
 
     @Test
     void answersCompanyPartAfterTheLegalPart() {
-        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
+        when(requestClassifier.classify(anyString(), anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
                 new ClassifiedRequest("Nossas certidões estão em dia?", RequestCategory.COMPANY_PROFILE),
                 new ClassifiedRequest("O que diz o art. 63?", RequestCategory.LEGAL)
         )));
@@ -831,7 +918,7 @@ class MessageServiceTest {
                 .block();
 
         assertThat(stream).last().isEqualTo(new MessageResponse("", List.of("edital.pdf, p. 35"), true));
-        verify(requestClassifier).classify("Tem certeza?", "Não exige visita (edital, p. 35).", true);
+        verify(requestClassifier).classify("Tem certeza?", "Precisa de visita?", "Não exige visita (edital, p. 35).", true);
     }
 
     @Test
@@ -847,7 +934,7 @@ class MessageServiceTest {
     @Test
     void answersLegalPartBeforeTheFilePart() throws IOException {
         UUID notice = upload("edital.pdf", "Impugnação");
-        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
+        when(requestClassifier.classify(anyString(), anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(List.of(
                 new ClassifiedRequest("Prazo no edital?", RequestCategory.DOCUMENT_QUESTION),
                 new ClassifiedRequest("Prazo na lei?", RequestCategory.LEGAL)
         )));
@@ -876,15 +963,15 @@ class MessageServiceTest {
     }
 
     @Test
-    void classifiesWithThePreviousAnswer() {
+    void classifiesWithThePreviousQuestionAndAnswer() {
         answerQuestion("Dispensa é a contratação direta.");
         FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("O que é dispensa?", null));
         contentsOf(first);
 
         messageService.sendMessage(first.chatId(), new MessageRequest("E até que valor?", null)).collectList().block();
 
-        verify(requestClassifier).classify("O que é dispensa?", "", false);
-        verify(requestClassifier).classify("E até que valor?", "Dispensa é a contratação direta.", false);
+        verify(requestClassifier).classify("O que é dispensa?", "", "", false);
+        verify(requestClassifier).classify("E até que valor?", "O que é dispensa?", "Dispensa é a contratação direta.", false);
     }
 
     @Test
@@ -925,7 +1012,7 @@ class MessageServiceTest {
 
         assertThat(question).startsWith("Esta conversa tem arquivos de mais de um certame. De qual deles você está falando?\n- Certame ");
         assertThat(answer).extracting(MessageResponse::content).containsExactly("A sessão é em julho (edital, p. 1).", "");
-        verify(requestClassifier).classify(eq("Qual a data da sessão? do Senado"), anyString(), eq(true));
+        verify(requestClassifier).classify(eq("Qual a data da sessão? do Senado"), anyString(), anyString(), eq(true));
         assertThat(questionsAskedAboutFiles()).containsExactly("Qual a data da sessão?");
         assertThat(historyOf(first.chatId())).extracting(MessageHistoryResponse::content).contains("do Senado");
     }
@@ -989,7 +1076,7 @@ class MessageServiceTest {
                 .map(category -> new ClassifiedRequest("", category))
                 .toList();
 
-        when(requestClassifier.classify(anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(requests));
+        when(requestClassifier.classify(anyString(), anyString(), anyString(), anyBoolean())).thenReturn(new ClassifiedRequests(requests));
     }
 
     private void nameChat() {
@@ -1061,6 +1148,48 @@ class MessageServiceTest {
 
         when(companyQuestionChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
                 .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private AskedBidding asksAbout(String number) {
+        AskedBidding asked = new AskedBidding(List.of("INSS"), "INSS", "Pregão", number, "", "Quem ganhou?");
+        when(askedBiddingReader.read(anyString(), anyList(), anyList())).thenReturn(asked);
+
+        return asked;
+    }
+
+    private void answerResults(String answer) {
+        nameChat();
+        when(askedBiddingReader.read(anyString(), anyList(), anyList())).thenReturn(new AskedBidding(null, null, null, null, null, null));
+
+        when(resultsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    private BiddingResultEntity resultOf(String winner, String total) {
+        BiddingResultEntity result = new BiddingResultEntity();
+        result.setItemNumber(1);
+        result.setItemDescription("Licenças");
+        result.setWinnerName(winner);
+        result.setWinnerDocument("03063803000183");
+        result.setQuantity(BigDecimal.ONE);
+        result.setUnitPrice(new BigDecimal(total));
+        result.setTotalPrice(new BigDecimal(total));
+        result.setResultDate(LocalDate.of(2026, 8, 10));
+
+        return result;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String outcomeSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(resultsChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, "outcome").toString())
+                .findFirst()
+                .orElseThrow();
     }
 
     private void answerRequirements(String answer) {

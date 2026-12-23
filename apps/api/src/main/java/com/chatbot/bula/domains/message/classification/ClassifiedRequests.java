@@ -73,6 +73,10 @@ public record ClassifiedRequests(
         return categories().contains(RequestCategory.RECOMMENDATION);
     }
 
+    public boolean asksAboutResults() {
+        return categories().contains(RequestCategory.PAST_RESULTS);
+    }
+
     public boolean asksAboutCompany() {
         return categories().contains(RequestCategory.COMPANY_PROFILE);
     }

@@ -5,9 +5,12 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface BiddingRepository extends JpaRepository<BiddingEntity, UUID> {
+
+    Optional<BiddingEntity> findFirstByPncpNumberOrderByCreatedAt(String pncpNumber);
 
     @Modifying
     @Query(value = "LOCK TABLE biddings IN SHARE ROW EXCLUSIVE MODE", nativeQuery = true)

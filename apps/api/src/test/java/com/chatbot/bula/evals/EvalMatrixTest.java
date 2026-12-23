@@ -65,6 +65,7 @@ class EvalMatrixTest {
                         "--ai.calls.answer-team.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-clauses.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-inconsistencies.model=llama-3.1-8b-instant",
+                        "--ai.calls.answer-results.model=llama-3.1-8b-instant",
                         "--ai.calls.answer-costs.model=qwen3:4b-instruct",
                         "--ai.calls.answer-recommendation.model=qwen3:4b-instruct",
                         "--ai.calls.classify-request.model=qwen3:4b-instruct"
