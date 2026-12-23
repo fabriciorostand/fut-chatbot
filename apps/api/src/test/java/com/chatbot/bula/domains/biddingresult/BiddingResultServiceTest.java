@@ -1,6 +1,7 @@
 package com.chatbot.bula.domains.biddingresult;
 
 import com.chatbot.bula.domains.bidding.BiddingEntity;
+import com.chatbot.bula.domains.bidding.BiddingIndex;
 import com.chatbot.bula.domains.bidding.BiddingService;
 import com.chatbot.bula.domains.biddingresult.pncp.PncpAgency;
 import com.chatbot.bula.domains.biddingresult.pncp.PncpAgencySearch;
@@ -16,7 +17,9 @@ import com.chatbot.bula.domains.uploadedfile.identification.IdentificationModel;
 import com.chatbot.bula.evals.EvalDatabase;
 import com.chatbot.bula.mappers.BiddingMapperImpl;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -40,6 +43,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -48,7 +52,7 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BiddingResultService.class, PncpWinners.class, PncpPurchaseMatcher.class, BiddingService.class, BiddingMapperImpl.class})
+@Import({BiddingResultService.class, PncpWinners.class, PncpPurchaseMatcher.class, BiddingService.class, BiddingIndex.class, BiddingMapperImpl.class})
 class BiddingResultServiceTest {
 
     private static final String CNPJ = "27834977000160";
@@ -78,11 +82,19 @@ class BiddingResultServiceTest {
     @MockitoBean
     private IdentificationModel identificationModel;
 
+    @MockitoBean
+    private EmbeddingModel embeddingModel;
+
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @BeforeEach
+    void embedsAnyObject() {
+        when(embeddingModel.embed(anyString())).thenReturn(new float[1024]);
     }
 
     @Test

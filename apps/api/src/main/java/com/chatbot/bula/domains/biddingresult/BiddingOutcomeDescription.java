@@ -60,7 +60,7 @@ public class BiddingOutcomeDescription {
                 + ", PNCP " + option.controlNumber() + ": " + option.object();
     }
 
-    private String winnersOf(List<BiddingResultEntity> results) {
+    public String winnersOf(List<BiddingResultEntity> results) {
         Map<String, List<BiddingResultEntity>> resultsByWinner = results.stream()
                 .collect(Collectors.groupingBy(BiddingResultEntity::getWinnerDocument, LinkedHashMap::new, Collectors.toList()));
 

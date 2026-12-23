@@ -56,9 +56,6 @@ public class AiConfig {
     @Value("classpath:ai/prompts/request-classification.st")
     private Resource requestClassificationPrompt;
 
-    @Value("classpath:ai/prompts/unavailable-request.st")
-    private Resource unavailableRequestPrompt;
-
     @Bean
     public ChatMemory chatMemory(JdbcChatMemoryRepository repository) {
         return MessageWindowChatMemory.builder()
@@ -122,11 +119,6 @@ public class AiConfig {
     @Bean
     public PromptTemplate requestClassificationTemplate() {
         return new PromptTemplate(requestClassificationPrompt);
-    }
-
-    @Bean
-    public PromptTemplate unavailableRequestTemplate() {
-        return new PromptTemplate(unavailableRequestPrompt);
     }
 
     @Bean

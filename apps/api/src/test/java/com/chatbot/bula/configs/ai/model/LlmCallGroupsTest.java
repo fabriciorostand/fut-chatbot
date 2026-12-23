@@ -30,6 +30,8 @@ class LlmCallGroupsTest {
             Map.entry("AI_FIND_FILE_SUBJECT_MODEL", "interno"),
             Map.entry("AI_FIND_MENTIONED_BIDDINGS_PROVIDER", "ollama"),
             Map.entry("AI_FIND_MENTIONED_BIDDINGS_MODEL", "interno"),
+            Map.entry("AI_FIND_SIMILAR_BIDDINGS_PROVIDER", "gemini"),
+            Map.entry("AI_FIND_SIMILAR_BIDDINGS_MODEL", "semelhantes"),
             Map.entry("AI_GENERATE_TITLE_PROVIDER", "ollama"),
             Map.entry("AI_GENERATE_TITLE_MODEL", "interno"),
             Map.entry("AI_IDENTIFY_FILE_PROVIDER", "ollama"),
@@ -68,6 +70,7 @@ class LlmCallGroupsTest {
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_CLAUSES));
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_INCONSISTENCIES));
         assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", null), properties.settingsOf(LlmCall.ANSWER_RESULTS));
+        assertEquals(new LlmCallSettings(AiProvider.GROQ, "resposta", 3000), properties.settingsOf(LlmCall.ANSWER_SIMILAR_BIDDINGS));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "custos", null), properties.settingsOf(LlmCall.ANSWER_COSTS));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "recomendador", null), properties.settingsOf(LlmCall.ANSWER_RECOMMENDATION));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "comparador", 3000), properties.settingsOf(LlmCall.COMPARE_REQUIREMENTS));
@@ -78,6 +81,7 @@ class LlmCallGroupsTest {
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "leitura", null), properties.settingsOf(LlmCall.READ_CLAUSES));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "leitura", null), properties.settingsOf(LlmCall.READ_INCONSISTENCIES));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "avaliador", 8000), properties.settingsOf(LlmCall.EVALUATE_CLAUSES));
+        assertEquals(new LlmCallSettings(AiProvider.GEMINI, "semelhantes", 1500), properties.settingsOf(LlmCall.FIND_SIMILAR_BIDDINGS));
         assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "classificador", 300), properties.settingsOf(LlmCall.CLASSIFY_REQUEST));
     }
 

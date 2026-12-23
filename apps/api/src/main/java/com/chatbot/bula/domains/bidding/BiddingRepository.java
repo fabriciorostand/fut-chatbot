@@ -25,4 +25,18 @@ public interface BiddingRepository extends JpaRepository<BiddingEntity, UUID> {
             """)
     List<BiddingEntity> findByNumberOrProcess(String number, Integer year, String processNumber);
 
+    @Modifying
+    @Query(value = "UPDATE biddings SET object_embedding = CAST(:embedding AS VECTOR) WHERE id = :id", nativeQuery = true)
+    void saveObjectEmbedding(UUID id, String embedding);
+
+    @Query(value = """
+            SELECT *
+            FROM biddings
+            WHERE object_embedding IS NOT NULL
+              AND id <> ALL (:excludedIds)
+            ORDER BY object_embedding <=> CAST(:embedding AS VECTOR)
+            LIMIT :limit
+            """, nativeQuery = true)
+    List<BiddingEntity> findClosest(String embedding, UUID[] excludedIds, int limit);
+
 }

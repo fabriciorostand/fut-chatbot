@@ -32,7 +32,8 @@ public record EvalConfig(
             LlmCall.ANSWER_TEAM,
             LlmCall.ANSWER_CLAUSES,
             LlmCall.ANSWER_INCONSISTENCIES,
-            LlmCall.ANSWER_RESULTS
+            LlmCall.ANSWER_RESULTS,
+            LlmCall.ANSWER_SIMILAR_BIDDINGS
     );
 
     public String name() {

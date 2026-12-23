@@ -7,7 +7,9 @@ import lombok.Setter;
 import org.springframework.ai.document.Document;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Getter
@@ -22,7 +24,7 @@ public class ChatRequestContext extends Observation.Context {
     private UUID chatId;
     private List<Document> documents = List.of();
     private final List<FileAnswer> fileAnswers = new ArrayList<>();
-    private final List<BiddingEntity> biddings = new ArrayList<>();
+    private final Set<BiddingEntity> biddings = new LinkedHashSet<>();
     private final List<String> costSheets = new ArrayList<>();
     private final List<String> pncpNumbers = new ArrayList<>();
 

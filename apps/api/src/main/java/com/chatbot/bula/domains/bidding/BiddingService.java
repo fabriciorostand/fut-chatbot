@@ -16,6 +16,7 @@ public class BiddingService {
     private final BiddingRepository biddingRepository;
     private final BiddingMapper biddingMapper;
     private final IdentificationModel identificationModel;
+    private final BiddingIndex biddingIndex;
 
     @Transactional
     public Optional<BiddingEntity> register(BiddingDetails details, boolean fromNotice) {
@@ -33,7 +34,7 @@ public class BiddingService {
                 .map(registered -> update(registered, identified, fromNotice))
                 .orElse(identified);
 
-        return Optional.of(biddingRepository.save(bidding));
+        return Optional.of(save(bidding));
     }
 
     @Transactional
@@ -48,7 +49,14 @@ public class BiddingService {
                 .map(registered -> update(registered, published, false))
                 .orElse(published);
 
-        return biddingRepository.save(bidding);
+        return save(bidding);
+    }
+
+    private BiddingEntity save(BiddingEntity bidding) {
+        BiddingEntity saved = biddingRepository.save(bidding);
+        biddingIndex.add(saved);
+
+        return saved;
     }
 
     private Stream<BiddingEntity> registeredLike(BiddingEntity bidding) {

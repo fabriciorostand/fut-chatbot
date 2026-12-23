@@ -3,6 +3,9 @@ package com.chatbot.bula.domains.message;
 import com.chatbot.bula.configs.ai.FileExcerptProperties;
 import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.bidding.BiddingService;
+import com.chatbot.bula.domains.bidding.similar.SimilarBiddingDescription;
+import com.chatbot.bula.domains.bidding.similar.SimilarBiddingFinder;
+import com.chatbot.bula.domains.bidding.similar.SoughtSubjectReader;
 import com.chatbot.bula.domains.biddingresult.AskedBidding;
 import com.chatbot.bula.domains.biddingresult.AskedBiddingReader;
 import com.chatbot.bula.domains.biddingresult.BiddingOutcome;
@@ -154,7 +157,8 @@ import static org.mockito.Mockito.when;
         BiddingAnswers.class, RequirementAnswerer.class, RequirementService.class,
         ComplianceAnswerer.class, ComplianceService.class, ReferenceDates.class, TeamAnswerer.class, ClauseAnswerer.class,
         InconsistencyAnswerer.class, ChallengeAnswerer.class, RecommendationAnswerer.class,
-        ResultAnswerer.class, BiddingOutcomeDescription.class, SourceFormatter.class
+        ResultAnswerer.class, BiddingOutcomeDescription.class, SimilarBiddingAnswerer.class, SimilarBiddingDescription.class,
+        AnswerMemory.class, SourceFormatter.class
 })
 class MessageServiceTest {
 
@@ -226,6 +230,15 @@ class MessageServiceTest {
 
     @MockitoBean
     private AskedBiddingReader askedBiddingReader;
+
+    @MockitoBean(name = "similarBiddingsChatClient", answers = Answers.RETURNS_DEEP_STUBS)
+    private ChatClient similarBiddingsChatClient;
+
+    @MockitoBean
+    private SoughtSubjectReader soughtSubjectReader;
+
+    @MockitoBean
+    private SimilarBiddingFinder similarBiddingFinder;
 
     @MockitoBean
     private IdentificationModel identificationModel;
@@ -369,25 +382,140 @@ class MessageServiceTest {
     }
 
     @Test
-    void warnsAboutUnavailableRequestWithoutAskingTheModel() {
+    void listsBiddingsOfTheAskedSubject() {
+        BiddingEntity security = biddingOf("7", "INSS");
+        security.setObject("Vigilância armada");
+        security.setEstimatedValue(new BigDecimal("1200000"));
+        security.setPncpNumber("29979036000140-1-000007/2026");
+        BiddingResultEntity result = resultOf("SEGURA LTDA", "980000");
+        result.setBidding(security);
+        entityManager.persist(result);
+        BiddingEntity concierge = biddingOf("8", "Senado Federal");
+        concierge.setObject("Vigilância desarmada");
         classifyAs(RequestCategory.SIMILAR_BIDDINGS);
-        nameChat();
-        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Tem algum parecido?", null));
+        answerSimilarBiddings("Encontrei dois.", "vigilância");
+        when(similarBiddingFinder.find("vigilância", List.of())).thenReturn(List.of(security, concierge));
 
-        String warning = "Ainda não consigo encontrar certames semelhantes.";
-        assertThat(contentsOf(result)).containsExactly(warning, "");
-        assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
-                .containsExactly("Tem algum parecido?", warning);
-        verifyNoInteractions(chatClient);
+        List<MessageResponse> stream = messageService.sendFirstMessage(new MessageRequest("Já tivemos algum de vigilância?", null)).stream()
+                .collectList()
+                .block();
+
+        assertThat(stream).containsExactly(
+                new MessageResponse("Encontrei dois.", List.of(), false),
+                new MessageResponse("", List.of("PNCP 29979036000140-1-000007/2026"), true)
+        );
+        assertThat(similarBiddingsSent()).isEqualTo("""
+                - Certame 7/2026 - INSS
+                  Objeto: Vigilância armada
+                  Valor estimado: R$ 1.200.000,00
+                  Vencedores:
+                  - SEGURA LTDA (CNPJ 03.063.803/0001-83): total R$ 980.000,00, itens 1, resultado de 10/08/2026
+                - Certame 8/2026 - Senado Federal
+                  Objeto: Vigilância desarmada
+                  Valor estimado: não está na base
+                  Vencedores: não estão na base""");
     }
 
     @Test
-    void answersLegalPartAndWarnsAboutTheRest() {
+    void comparesWithTheOnlyBiddingFoundBefore() {
+        BiddingEntity security = biddingOf("7", "INSS");
+        security.setObject("Vigilância armada");
+        FirstMessageResult first = findSecurityBiddings(List.of(security));
+        answerSimilarBiddings("Nenhum parecido.", "");
+
+        messageService.sendMessage(first.chatId(), new MessageRequest("Tem algum parecido com esse?", null))
+                .collectList()
+                .block();
+
+        verify(similarBiddingFinder).find("Vigilância armada", List.of(security.getId()));
+    }
+
+    @Test
+    void savesOnceTheBiddingOfTwoSubjects() throws IOException {
+        BiddingEntity bidding = biddingOf("5");
+        bidding.setObject("Software de atendimento");
+        UUID notice = upload("edital.pdf", "Edital", UploadedFileType.NOTICE, bidding);
+        classifyAs(RequestCategory.PAST_RESULTS, RequestCategory.SIMILAR_BIDDINGS);
+        answerResults("Ainda não há vencedor.");
+        when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.without(OutcomeStatus.WITHOUT_WINNER));
+        answerSimilarBiddings("Nenhum parecido.", "");
+
+        FirstMessageResult result = messageService.sendFirstMessage(new MessageRequest("Quem ganhou e tem algum parecido?", Set.of(notice)));
+        contentsOf(result);
+        entityManager.flush();
+
+        assertThat(historyOf(result.chatId())).extracting(MessageHistoryResponse::content)
+                .containsExactly("Quem ganhou e tem algum parecido?", "Ainda não há vencedor.\n\nNenhum parecido.");
+    }
+
+    @Test
+    void doesNotChooseAmongSeveralBiddingsFoundBefore() {
+        FirstMessageResult first = findSecurityBiddings(List.of(biddingOf("7", "INSS"), biddingOf("8", "Senado Federal")));
+        answerSimilarBiddings("Qual serviço interessa?", "");
+
+        messageService.sendMessage(first.chatId(), new MessageRequest("Tem algum parecido com esse?", null))
+                .collectList()
+                .block();
+
+        verify(similarBiddingFinder, times(1)).find(anyString(), anyList());
+    }
+
+    @Test
+    void comparesWithTheObjectOfTheNoticeInTheChat() throws IOException {
+        BiddingEntity bidding = biddingOf("5");
+        bidding.setObject("Software de atendimento");
+        UUID notice = upload("edital.pdf", "Edital", UploadedFileType.NOTICE, bidding);
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS);
+        answerSimilarBiddings("Nenhum parecido.", "");
+
+        contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem algum parecido?", Set.of(notice))));
+
+        verify(similarBiddingFinder).find("Software de atendimento", List.of(bidding.getId()));
+        assertThat(similarBiddingsSent()).isEqualTo("Nenhum certame parecido foi encontrado na base.");
+    }
+
+    @Test
+    void comparesWithTheBiddingOfThePreviousAnswerWhenThereAreNoFiles() {
+        BiddingEntity bidding = biddingOf("5");
+        bidding.setObject("Software de atendimento");
+        bidding.setPncpNumber("27834977000160-1-000024/2026");
+        BiddingResultEntity result = resultOf("MONITCALL", "46680");
+        result.setBidding(bidding);
+        classifyAs(RequestCategory.PAST_RESULTS);
+        answerResults("A MONITCALL venceu.");
+        AskedBidding asked = asksAbout("5/2026");
+        when(biddingResultService.outcomeOf(asked)).thenReturn(BiddingOutcome.published(List.of(result)));
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Quem ganhou o pregão 5/2026 do SAAE?", null));
+        contentsOf(first);
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS);
+        answerSimilarBiddings("Nenhum parecido.", "");
+
+        messageService.sendMessage(first.chatId(), new MessageRequest("Tem algum parecido com esse?", null))
+                .collectList()
+                .block();
+
+        verify(similarBiddingFinder).find("Software de atendimento", List.of(bidding.getId()));
+    }
+
+    @Test
+    void asksWhatToSearchWithoutSubjectAndWithoutBidding() {
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS);
+        answerSimilarBiddings("Qual serviço interessa?", "");
+
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem algum parecido?", null))))
+                .containsExactly("Qual serviço interessa?", "");
+        assertThat(similarBiddingsSent()).isEqualTo("A busca não foi feita, porque falta saber o que procurar.");
+        verifyNoInteractions(similarBiddingFinder);
+    }
+
+    @Test
+    void answersLegalPartAndSimilarBiddings() {
         classifyAs(RequestCategory.SIMILAR_BIDDINGS, RequestCategory.LEGAL);
         answerQuestion("O reajuste é anual.");
+        answerSimilarBiddings("Nenhum parecido.", "limpeza");
 
-        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem algum parecido e o que é reajuste?", null))))
-                .containsExactly("O reajuste é anual.", "\n\n", "Ainda não consigo encontrar certames semelhantes.", "");
+        assertThat(contentsOf(messageService.sendFirstMessage(new MessageRequest("Tem algum de limpeza e o que é reajuste?", null))))
+                .containsExactly("O reajuste é anual.", "\n\n", "Nenhum parecido.", "");
     }
 
     @Test
@@ -1165,6 +1293,38 @@ class MessageServiceTest {
                 .thenReturn(Flux.just(responseWith(answer)));
     }
 
+    private FirstMessageResult findSecurityBiddings(List<BiddingEntity> found) {
+        classifyAs(RequestCategory.SIMILAR_BIDDINGS);
+        answerSimilarBiddings("Encontrei.", "vigilância");
+        when(similarBiddingFinder.find("vigilância", List.of())).thenReturn(found);
+
+        FirstMessageResult first = messageService.sendFirstMessage(new MessageRequest("Já tivemos algum de vigilância?", null));
+        contentsOf(first);
+
+        return first;
+    }
+
+    private void answerSimilarBiddings(String answer, String subject) {
+        nameChat();
+        when(soughtSubjectReader.read(anyString())).thenReturn(subject);
+
+        when(similarBiddingsChatClient.prompt().system(any(Consumer.class)).user(anyString()).advisors(any(Consumer.class)).stream().chatClientResponse())
+                .thenReturn(Flux.just(responseWith(answer)));
+    }
+
+    @SuppressWarnings("unchecked")
+    private String similarBiddingsSent() {
+        ArgumentCaptor<Consumer<ChatClient.PromptSystemSpec>> system = ArgumentCaptor.forClass(Consumer.class);
+        verify(similarBiddingsChatClient.prompt(), atLeastOnce()).system(system.capture());
+
+        return system.getAllValues()
+                .stream()
+                .filter(Objects::nonNull)
+                .map(consumer -> paramOf(consumer, "biddings").toString())
+                .findFirst()
+                .orElseThrow();
+    }
+
     private BiddingResultEntity resultOf(String winner, String total) {
         BiddingResultEntity result = new BiddingResultEntity();
         result.setItemNumber(1);
@@ -1444,11 +1604,6 @@ class MessageServiceTest {
         @Bean
         PromptTemplate biddingChoiceTemplate() {
             return new PromptTemplate(new ClassPathResource("ai/prompts/bidding-choice.st"));
-        }
-
-        @Bean
-        PromptTemplate unavailableRequestTemplate() {
-            return new PromptTemplate(new ClassPathResource("ai/prompts/unavailable-request.st"));
         }
 
     }

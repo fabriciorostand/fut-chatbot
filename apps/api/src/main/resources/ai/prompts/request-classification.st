@@ -35,7 +35,8 @@ Categorias:
   o que o órgão paga nem quando ele paga.
 - RECOMMENDATION: decidir se devemos participar de um certame.
 - PAST_RESULTS: vencedor ou preço vencedor de um certame, ou nossas propostas antigas.
-- SIMILAR_BIDDINGS: encontrar certames parecidos no nosso histórico.
+- SIMILAR_BIDDINGS: encontrar na nossa base certames parecidos com um edital, ou certames de um
+  serviço ou produto, como limpeza ou vigilância.
 - OTHER: cumprimento, agradecimento ou assunto fora de licitações. Também é a categoria da
   mensagem que só entrega um arquivo ou pede opinião sobre ele, sem dizer o que quer saber.
 
@@ -73,7 +74,8 @@ Use essa resposta só quando a mensagem continuar o assunto dela. Se ela trata d
 continuação é LEGAL; se trata da nossa empresa, é COMPANY_PROFILE; se trata de um edital, é
 DOCUMENT_QUESTION, a não ser que a mensagem peça outra coisa. Se ela pergunta se deve redigir uma
 petição e a mensagem confirma, é CHALLENGE. Se ela pergunta de qual certame é o resultado ou pede
-dados para localizar o certame, e a mensagem responde, é PAST_RESULTS.
+dados para localizar o certame, e a mensagem responde, é PAST_RESULTS. Se ela pergunta qual serviço
+ou produto procurar na base, e a mensagem responde, é SIMILAR_BIDDINGS.
 
 Mensagem: "{question}"
 

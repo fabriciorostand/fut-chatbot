@@ -20,13 +20,6 @@ public record ClassifiedRequests(
                 .toList();
     }
 
-    public List<RequestCategory> unavailable() {
-        return categories()
-                .stream()
-                .filter(category -> !category.isAvailable())
-                .toList();
-    }
-
     public boolean hasNoDefinedRequest() {
         return categories()
                 .stream()
@@ -75,6 +68,10 @@ public record ClassifiedRequests(
 
     public boolean asksAboutResults() {
         return categories().contains(RequestCategory.PAST_RESULTS);
+    }
+
+    public boolean asksForSimilarBiddings() {
+        return categories().contains(RequestCategory.SIMILAR_BIDDINGS);
     }
 
     public boolean asksAboutCompany() {

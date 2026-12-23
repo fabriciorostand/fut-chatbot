@@ -51,7 +51,6 @@ public class MessageService {
     private final UploadedFileService uploadedFileService;
     private final PromptTemplate missingNoticeTemplate;
     private final RequestClassifier requestClassifier;
-    private final PromptTemplate unavailableRequestTemplate;
     private final BiddingAnswers biddingAnswers;
     private final FileQuestionAnswerer fileQuestionAnswerer;
     private final RequirementAnswerer requirementAnswerer;
@@ -63,6 +62,7 @@ public class MessageService {
     private final CostAnswerer costAnswerer;
     private final RecommendationAnswerer recommendationAnswerer;
     private final ResultAnswerer resultAnswerer;
+    private final SimilarBiddingAnswerer similarBiddingAnswerer;
     private final CompanyQuestionAnswerer companyQuestionAnswerer;
     private final AnswerStream answerStream;
 
@@ -224,13 +224,14 @@ public class MessageService {
             answers.add(resultAnswerer.answer(context, resultsQuestion, files, previousBiddingIds));
         }
 
+        if (requests.asksForSimilarBiddings()) {
+            String similarQuestion = requests.partAbout(RequestCategory.SIMILAR_BIDDINGS, context.getQuestion());
+            answers.add(similarBiddingAnswerer.answer(context, similarQuestion, files, previousBiddingIds));
+        }
+
         if (requests.asksAboutCompany()) {
             String companyQuestion = requests.partAbout(RequestCategory.COMPANY_PROFILE, context.getQuestion());
             answers.add(companyQuestionAnswerer.answer(context, companyQuestion));
-        }
-
-        if (!requests.unavailable().isEmpty()) {
-            answers.add(Flux.just(unavailableWarning(requests.unavailable())));
         }
 
         return answers.stream()
@@ -250,14 +251,6 @@ public class MessageService {
         return messageRepository.findFirstByChatIdAndSenderOrderBySentAtDesc(chat.getId(), MessageSender.ASSISTANT)
                 .map(MessageEntity::getContent)
                 .orElse("");
-    }
-
-    private String unavailableWarning(List<RequestCategory> unavailable) {
-        String topics = unavailable.stream()
-                .map(RequestCategory::getDescription)
-                .collect(Collectors.joining("; "));
-
-        return unavailableRequestTemplate.render(Map.of("topics", topics));
     }
 
     private List<UUID> previousBiddingIdsIn(List<MessageEntity> lastMessages) {
@@ -293,7 +286,7 @@ public class MessageService {
                 .user(user -> user.param("names", names));
     }
 
-    private void saveAssistantAnswer(ChatEntity chat, StringBuilder reply, List<BiddingEntity> biddings) {
+    private void saveAssistantAnswer(ChatEntity chat, StringBuilder reply, Set<BiddingEntity> biddings) {
         if (reply.isEmpty()) {
             return;
         }

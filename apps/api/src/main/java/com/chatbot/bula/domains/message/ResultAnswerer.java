@@ -17,9 +17,6 @@ import com.chatbot.bula.domains.uploadedfile.identification.IdentificationModel;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.messages.AssistantMessage;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
 
@@ -42,6 +39,7 @@ public class ResultAnswerer {
     private final BiddingAnswers biddingAnswers;
     private final AnswerStream answerStream;
     private final ChatMemory chatMemory;
+    private final AnswerMemory answerMemory;
 
     public Flux<String> answer(ChatRequestContext context,
                                String question,
@@ -108,12 +106,6 @@ public class ResultAnswerer {
         return outcome.options().isEmpty() ? "" : "\n\n" + biddingOutcomeDescription.describe(outcome);
     }
 
-    private void remember(ChatRequestContext context, String message, String answer) {
-        List<Message> messages = List.of(new UserMessage(message), new AssistantMessage(answer));
-
-        chatMemory.add(context.getChatId().toString(), messages);
-    }
-
     private Flux<String> describe(ChatRequestContext context, String message, String question, String bidding, BiddingOutcome outcome) {
         ChatClient.ChatClientRequestSpec prompt = resultsChatClient.prompt()
                 .system(system -> system
@@ -125,7 +117,7 @@ public class ResultAnswerer {
 
         return answerStream.tokensOf(prompt, context, documents -> {})
                 .doOnNext(answer::append)
-                .doOnComplete(() -> remember(context, message, answer + optionsOf(outcome)));
+                .doOnComplete(() -> answerMemory.remember(context.getChatId(), message, answer + optionsOf(outcome)));
     }
 
 }

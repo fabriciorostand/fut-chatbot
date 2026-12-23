@@ -3,7 +3,9 @@ package com.chatbot.bula.domains.bidding;
 import com.chatbot.bula.domains.uploadedfile.identification.IdentificationModel;
 import com.chatbot.bula.evals.EvalDatabase;
 import com.chatbot.bula.mappers.BiddingMapperImpl;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.ai.embedding.EmbeddingModel;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -16,15 +18,18 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @DataJpaTest
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BiddingService.class, BiddingMapperImpl.class})
+@Import({BiddingService.class, BiddingIndex.class, BiddingMapperImpl.class})
 class BiddingServiceTest {
 
     private static final String CITY_HALL = "Prefeitura de Linhares";
@@ -39,14 +44,42 @@ class BiddingServiceTest {
     @Autowired
     private BiddingRepository biddingRepository;
 
+    @Autowired
+    private BiddingIndex biddingIndex;
+
     @MockitoBean
     private IdentificationModel identificationModel;
+
+    @MockitoBean
+    private EmbeddingModel embeddingModel;
 
     @DynamicPropertySource
     static void connection(DynamicPropertyRegistry registry) {
         registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGRES::getUsername);
         registry.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @BeforeEach
+    void embedsAnyObject() {
+        when(embeddingModel.embed(anyString())).thenReturn(new float[1024]);
+    }
+
+    @Test
+    void findsTheClosestObjectsAndFollowsTheirChanges() {
+        when(embeddingModel.embed("Vigilância")).thenReturn(embeddingOf(1, 0));
+        when(embeddingModel.embed("Portaria")).thenReturn(embeddingOf(1, 1));
+        when(embeddingModel.embed("Merenda")).thenReturn(embeddingOf(0, 1));
+        BiddingEntity changed = registerObject("5", "Vigilância");
+        BiddingEntity concierge = registerObject("6", "Portaria");
+        BiddingEntity meals = registerObject("7", "Merenda");
+        register(CITY_HALL, CITY_HALL_CNPJ, "Pregão", "8", null);
+
+        assertThat(biddingIndex.closestTo("Vigilância", List.of(), 2)).containsExactly(changed, concierge);
+
+        registerObject("5", "Merenda");
+
+        assertThat(biddingIndex.closestTo("Vigilância", List.of(meals.getId()), 5)).containsExactly(concierge, changed);
     }
 
     @Test
@@ -129,6 +162,15 @@ class BiddingServiceTest {
 
         return biddingService.register(new BiddingDetails(agencyName, cnpj, modality, number, year, processNumber, null, null, null), true)
                 .orElseThrow();
+    }
+
+    private BiddingEntity registerObject(String number, String object) {
+        return biddingService.register(new BiddingDetails(CITY_HALL, CITY_HALL_CNPJ, "Pregão", number, 2026, null, object, null, null), true)
+                .orElseThrow();
+    }
+
+    private float[] embeddingOf(float... values) {
+        return Arrays.copyOf(values, 1024);
     }
 
     private BiddingDetails details(String object, String estimatedValue) {

@@ -975,5 +975,65 @@
     "expected": [
       "COSTS"
     ]
+  },
+  {
+    "message": "já tivemos algum certame de vigilância?",
+    "previousAnswer": "",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "tem licitação de impressora na nossa base?",
+    "previousAnswer": "",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "já apareceu algo de energia solar antes?",
+    "previousAnswer": "",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "quais certames de software a gente já viu?",
+    "previousAnswer": "",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "e de limpeza?",
+    "previousQuestion": "já tivemos algum certame de vigilância?",
+    "previousAnswer": "Encontrei um certame parecido na base: Pregão 12/2025 - Tribunal Regional Federal, de vigilância patrimonial armada.",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "suporte técnico de TI",
+    "previousQuestion": "tem algum parecido?",
+    "previousAnswer": "Qual serviço ou produto interessa para a busca?",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "tem algum parecido com esse?",
+    "previousQuestion": "Quem ganhou o pregão 5/2026 do SAAE de Linhares?",
+    "previousAnswer": "A MONITCALL SOFTWARE E TELECOM LTDA venceu, com total de R$ 55.980,50.",
+    "expected": [
+      "SIMILAR_BIDDINGS"
+    ]
+  },
+  {
+    "message": "quem ganhou esse?",
+    "previousQuestion": "já tivemos algum certame de vigilância?",
+    "previousAnswer": "Encontrei um certame parecido na base: Pregão 12/2025 - Tribunal Regional Federal, de vigilância patrimonial armada.",
+    "expected": [
+      "PAST_RESULTS"
+    ]
   }
 ]
