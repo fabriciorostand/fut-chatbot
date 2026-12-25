@@ -14,6 +14,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,6 +63,26 @@ class CompanyProfileServiceTest {
     }
 
     @Test
+    void describesOnlyTheAskedSubjects() {
+        String profile = serviceOn(LocalDate.of(2026, 12, 21))
+                .describe(List.of(CompanySubject.CERTIFICATES, CompanySubject.ACTIVITIES, CompanySubject.CERTIFICATES));
+
+        assertThat(profile)
+                .startsWith("Data de hoje: 21/12/2026")
+                .containsOnlyOnce("Certidões:")
+                .containsOnlyOnce("CNAEs:")
+                .doesNotContain("Teste Tecnologia", "Receita anual", "Patrimônio líquido", "Atestados", "cliente privado");
+    }
+
+    @Test
+    void keepsTheRevenueOnlyInTheFinances() {
+        CompanyProfileService service = serviceOn(LocalDate.of(2026, 12, 21));
+
+        assertThat(service.describe(List.of(CompanySubject.IDENTIFICATION))).doesNotContain("Receita anual", "Patrimônio líquido");
+        assertThat(service.describe(List.of(CompanySubject.FINANCES))).contains("Receita anual: R$ 28.000.000,00", "Patrimônio líquido");
+    }
+
+    @Test
     void readsTheMinimumProfitsLoadedByTheMigration() {
         MinimumProfits minimumProfits = serviceOn(LocalDate.of(2026, 12, 21)).minimumProfits();
 
@@ -95,13 +116,23 @@ class CompanyProfileServiceTest {
     }
 
     @Test
+    void hidesTheClientsOfTheAttestationsInTheConference() {
+        String profile = serviceOn(LocalDate.of(2026, 12, 21)).describeOn(LocalDate.of(2027, 1, 9));
+
+        assertThat(profile)
+                .contains("Empresa: Teste Tecnologia Ltda.", "Receita anual: R$ 28.000.000,00", "Patrimônio líquido", "CNAEs:", "Certidões:")
+                .contains("- Cliente privado: Desenvolvimento e manutenção de software, 6.000 pontos de função, por 18 meses")
+                .doesNotContain("Seguradora", "Varejo", "Hospitalar", "Transportadora");
+    }
+
+    @Test
     void identifiesTheCompanyWithoutItsFinancialData() {
         assertThat(serviceOn(LocalDate.of(2026, 12, 21)).identification())
                 .isEqualTo("Teste Tecnologia Ltda., CNPJ 99.999.999/9999-99, São Paulo/SP");
     }
 
     private String profileOn(LocalDate today) {
-        return serviceOn(today).describe();
+        return serviceOn(today).describe(List.of(CompanySubject.values()));
     }
 
     private CompanyProfileService serviceOn(LocalDate today) {

@@ -11,8 +11,11 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Locale;
+import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -28,54 +31,65 @@ public class CompanyProfileService {
     private final Clock clock;
 
     @Transactional(readOnly = true)
-    public String describe() {
+    public String describe(List<CompanySubject> subjects) {
         LocalDate today = LocalDate.now(clock);
+        CompanyProfileEntity profile = currentProfile();
+        Stream<String> descriptions = subjects.stream()
+                .distinct()
+                .map(subject -> describe(subject, profile, today));
 
-        return describe("Data de hoje: " + today.format(DATE), today);
+        return Stream.concat(Stream.of("Data de hoje: " + today.format(DATE)), descriptions)
+                .collect(Collectors.joining("\n\n"));
     }
 
     @Transactional(readOnly = true)
     public String describeOn(LocalDate date) {
-        return describe("Data da conferência: " + date.format(DATE), date);
+        CompanyProfileEntity profile = currentProfile();
+
+        return String.join("\n\n",
+                "Data da conferência: " + date.format(DATE),
+                identificationOf(profile),
+                financesOf(profile),
+                activities(),
+                certificates(date),
+                attestationsWithoutClients());
     }
 
     @Transactional(readOnly = true)
     public String identification() {
-        CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
-                .orElseThrow();
-
-        return registrationOf(profile);
+        return registrationOf(currentProfile());
     }
 
     @Transactional(readOnly = true)
     public MinimumProfits minimumProfits() {
+        CompanyProfileEntity profile = currentProfile();
+
+        return new MinimumProfits(profile.getStaffingMinimumProfit(), profile.getSoftwareMinimumProfit());
+    }
+
+    private CompanyProfileEntity currentProfile() {
         return companyProfileRepository.findFirstBy()
-                .map(profile -> new MinimumProfits(profile.getStaffingMinimumProfit(), profile.getSoftwareMinimumProfit()))
                 .orElseThrow();
     }
 
-    private String describe(String dateLine, LocalDate date) {
-        CompanyProfileEntity profile = companyProfileRepository.findFirstBy()
-                .orElseThrow();
-
-        return String.join("\n\n",
-                dateLine,
-                identificationOf(profile),
-                balanceOf(profile),
-                "CNAEs:\n" + cnaes(),
-                "Certidões:\n" + certificates(date),
-                "Atestados de capacidade técnica:\n" + attestations());
+    private String describe(CompanySubject subject, CompanyProfileEntity profile, LocalDate date) {
+        return switch (subject) {
+            case IDENTIFICATION -> identificationOf(profile);
+            case FINANCES -> financesOf(profile);
+            case ACTIVITIES -> activities();
+            case CERTIFICATES -> certificates(date);
+            case ATTESTATIONS -> attestations();
+        };
     }
 
     private String identificationOf(CompanyProfileEntity profile) {
         return """
                 Empresa: %s
                 Funcionários: %d
-                Receita anual: %s
                 Regime tributário: %s
                 Microempresa ou empresa de pequeno porte: %s"""
                 .formatted(registrationOf(profile),
-                        profile.getEmployees(), money(profile.getAnnualRevenue()), profile.getTaxRegime(),
+                        profile.getEmployees(), profile.getTaxRegime(),
                         profile.getSmallBusiness() ? "sim" : "não");
     }
 
@@ -84,26 +98,27 @@ public class CompanyProfileService {
                 .formatted(profile.getLegalName(), cnpjOf(profile.getCnpj()), profile.getCity(), profile.getState());
     }
 
-    private String balanceOf(CompanyProfileEntity profile) {
+    private String financesOf(CompanyProfileEntity profile) {
         return """
+                Receita anual: %s
                 Balanço do exercício de %d:
                 - Liquidez geral: %s
                 - Solvência geral: %s
                 - Liquidez corrente: %s
                 - Patrimônio líquido: %s"""
-                .formatted(profile.getBalanceYear(), index(profile.getGeneralLiquidity()), index(profile.getSolvency()),
+                .formatted(money(profile.getAnnualRevenue()), profile.getBalanceYear(), index(profile.getGeneralLiquidity()), index(profile.getSolvency()),
                         index(profile.getCurrentLiquidity()), money(profile.getEquity()));
     }
 
-    private String cnaes() {
-        return cnaeRepository.findAllByOrderByMainDescCodeAsc()
+    private String activities() {
+        return "CNAEs:\n" + cnaeRepository.findAllByOrderByMainDescCodeAsc()
                 .stream()
                 .map(cnae -> "- " + cnae.getCode() + (cnae.getMain() ? " (principal)" : " (secundário)") + ": " + cnae.getDescription())
                 .collect(Collectors.joining("\n"));
     }
 
     private String certificates(LocalDate date) {
-        return certificateRepository.findAllByOrderByExpiresOnAsc()
+        return "Certidões:\n" + certificateRepository.findAllByOrderByExpiresOnAsc()
                 .stream()
                 .map(certificate -> "- " + certificate.getName() + " (" + certificate.getIssuer() + "): validade "
                         + certificate.getExpiresOn().format(DATE) + ", " + situationOf(certificate.getExpiresOn(), date))
@@ -125,9 +140,17 @@ public class CompanyProfileService {
     }
 
     private String attestations() {
-        return attestationRepository.findAllByOrderByClientNameAsc()
+        return attestationsBy(attestation -> attestation.getClientName() + " (cliente privado)");
+    }
+
+    private String attestationsWithoutClients() {
+        return attestationsBy(attestation -> "Cliente privado");
+    }
+
+    private String attestationsBy(Function<AttestationEntity, String> client) {
+        return "Atestados de capacidade técnica:\n" + attestationRepository.findAllByOrderByClientNameAsc()
                 .stream()
-                .map(attestation -> "- " + attestation.getClientName() + " (cliente privado): " + attestation.getService()
+                .map(attestation -> "- " + client.apply(attestation) + ": " + attestation.getService()
                         + ", " + amount(attestation.getQuantity()) + " " + attestation.getUnit()
                         + ", por " + attestation.getMonths() + " meses")
                 .collect(Collectors.joining("\n"));

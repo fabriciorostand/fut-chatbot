@@ -63,6 +63,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.document.Document;
+import org.springframework.ai.support.ToolCallbacks;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
@@ -382,8 +384,14 @@ class AssistantToolsTest {
     }
 
     @Test
-    void readsTheCompanyProfile() {
-        assertThat(companyTool.readCompanyProfile(toolContext)).isNotBlank();
+    void readsOnlyTheSubjectsOfTheCompanyProfileAskedByTheModel() {
+        ToolCallback readCompanyProfile = ToolCallbacks.from(companyTool)[0];
+
+        assertThat(readCompanyProfile.getToolDefinition().inputSchema())
+                .contains("IDENTIFICATION", "FINANCES", "ACTIVITIES", "CERTIFICATES", "ATTESTATIONS");
+        assertThat(readCompanyProfile.call("{\"subjects\": [\"CERTIFICATES\", \"FINANCES\"]}", toolContext))
+                .contains("Certidões:", "Receita anual")
+                .doesNotContain("CNPJ", "CNAEs:", "Atestados");
         assertThat(chatRequest.isUsedCompanyProfile()).isTrue();
     }
 
