@@ -62,7 +62,7 @@ class TeamRoleEval {
     @Test
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        TeamRoleDataset dataset = read("evals/datasets/team-roles.json", new TypeReference<>() {});
+        TeamRoleDataset dataset = read("evals/datasets/bidding/team-roles.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
             runConfig(config, dataset);

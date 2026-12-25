@@ -20,7 +20,7 @@ import java.util.stream.Stream;
 
 public class Langfuse {
 
-    private static final String DATASET = "licita-rag";
+    private static final String DATASET = "licita-chatbot/questions/law";
     private static final Path DOT_ENV = Path.of("..", "..", ".env");
 
     private final Properties dotEnv = new Properties();
@@ -52,7 +52,7 @@ public class Langfuse {
     public String publishDataset(List<EvalCase> cases) {
         Dataset dataset = restClient.post()
                 .uri("/v2/datasets")
-                .body(Map.of("name", DATASET, "description", "Perguntas do evals/datasets/questions.json"))
+                .body(Map.of("name", DATASET, "description", "Perguntas do evals/datasets/questions/law.json"))
                 .retrieve()
                 .body(Dataset.class);
 

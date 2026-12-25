@@ -73,8 +73,8 @@ class RequirementEval {
     @Test
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        RequirementDataset dataset = read("evals/datasets/requirements.json", new TypeReference<>() {});
-        List<ExpectedCompliance> compliance = read("evals/datasets/compliance.json", new TypeReference<>() {});
+        RequirementDataset dataset = read("evals/datasets/bidding/requirements.json", new TypeReference<>() {});
+        List<ExpectedCompliance> compliance = read("evals/datasets/bidding/compliance.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
             runConfig(config, dataset, compliance);

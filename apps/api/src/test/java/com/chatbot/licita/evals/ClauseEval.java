@@ -62,7 +62,7 @@ class ClauseEval {
     @Test
     void evaluate() throws Exception {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        ClauseDataset dataset = read("evals/datasets/clauses.json", new TypeReference<>() {});
+        ClauseDataset dataset = read("evals/datasets/bidding/clauses.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
             runConfig(config, dataset);

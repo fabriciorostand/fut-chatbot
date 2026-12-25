@@ -62,7 +62,7 @@ class InconsistencyEval {
     @Test
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        InconsistencyDataset dataset = read("evals/datasets/inconsistencies.json", new TypeReference<>() {});
+        InconsistencyDataset dataset = read("evals/datasets/bidding/inconsistencies.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
             runConfig(config, dataset);

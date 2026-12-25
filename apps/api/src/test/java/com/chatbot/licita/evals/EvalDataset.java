@@ -17,7 +17,7 @@ import java.util.stream.Stream;
 
 public class EvalDataset {
 
-    private static final String QUESTIONS = "evals/datasets/questions.json";
+    private static final String QUESTIONS = "evals/datasets/questions/law.json";
 
     private final JsonMapper jsonMapper = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_MISSING_CREATOR_PROPERTIES)

@@ -40,8 +40,8 @@ import java.util.stream.Collectors;
 class QuestionEval {
 
     private static final List<QuestionDataset> DATASETS = List.of(
-            new QuestionDataset("file-questions", "Perguntas sobre o edital", List.of("edital-linhares.pdf")),
-            new QuestionDataset("company-questions", "Perguntas sobre a empresa", List.of())
+            new QuestionDataset("files", "Perguntas sobre o edital", List.of("edital-linhares.pdf")),
+            new QuestionDataset("company", "Perguntas sobre a empresa", List.of())
     );
 
     @Container
@@ -67,7 +67,7 @@ class QuestionEval {
 
             for (QuestionDataset dataset : DATASETS) {
                 String report = reportOf(dataset, config, restClient, uploaded);
-                Path file = Path.of("target", "evals", dataset.name() + "-" + config.fileName() + ".md");
+                Path file = Path.of("target", "evals", "questions-" + dataset.name() + "-" + config.fileName() + ".md");
 
                 Files.createDirectories(file.getParent());
                 Files.writeString(file, report);
@@ -78,7 +78,7 @@ class QuestionEval {
 
     private String reportOf(QuestionDataset dataset, EvalConfig config, RestClient restClient, Map<String, UUID> uploaded)
             throws IOException {
-        List<QuestionCase> cases = read("evals/datasets/" + dataset.name() + ".json", new TypeReference<List<QuestionCase>>() {})
+        List<QuestionCase> cases = read("evals/datasets/questions/" + dataset.name() + ".json", new TypeReference<List<QuestionCase>>() {})
                 .stream()
                 .filter(question -> allowedFiles().map(files -> question.usesOnly(files, dataset.defaultFiles())).orElse(true))
                 .toList();

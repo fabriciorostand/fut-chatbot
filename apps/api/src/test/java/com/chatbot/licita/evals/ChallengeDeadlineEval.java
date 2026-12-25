@@ -47,7 +47,7 @@ class ChallengeDeadlineEval {
     @Test
     void evaluate() throws IOException {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
-        List<DeadlineCase> cases = read("evals/datasets/challenge-deadlines.json", new TypeReference<>() {});
+        List<DeadlineCase> cases = read("evals/datasets/bidding/challenge-deadlines.json", new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
             runConfig(config, cases);
