@@ -68,7 +68,7 @@ class PncpAgencySearchTest {
     }
 
     private AskedBidding asked(String... agencyNames) {
-        return new AskedBidding(List.of(agencyNames), "Linhares", "Pregão", "5/2026", "", "Quem ganhou?");
+        return new AskedBidding(List.of(agencyNames), "Linhares", "Pregão", "5/2026", "");
     }
 
 }

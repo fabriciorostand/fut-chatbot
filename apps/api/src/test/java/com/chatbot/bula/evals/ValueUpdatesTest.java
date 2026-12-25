@@ -42,6 +42,11 @@ class ValueUpdatesTest {
     }
 
     @Test
+    void acceptsUpdateBetweenParentheses() {
+        assertThat(valueUpdates.outdatedIn("O limite é de R$ 50.000,00 (atualizado para **R$ 65.492,11**).", List.of(article75))).isEmpty();
+    }
+
+    @Test
     void doesNotTakeValueForLargerOne() {
         assertThat(valueUpdates.outdatedIn("O valor é de R$ 50.000.000,00.", List.of(article75))).isEmpty();
     }

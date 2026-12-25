@@ -13,8 +13,9 @@ import java.util.regex.Pattern;
 
 public class ValueUpdates {
 
-    private static final Pattern VALUE = Pattern.compile(
-            "R\\$[\\s\\u00A0]*(?<value>\\d{1,3}(?:\\.\\d{3})*(?:,\\d{2})?)(?:\\s*\\((?<words>[^)]+)\\))?");
+    private static final String AMOUNT = "R\\$[\\s\\u00A0]*(?<value>\\d{1,3}(?:\\.\\d{3})*(?:,\\d{2})?)";
+    private static final Pattern VALUE = Pattern.compile(AMOUNT);
+    private static final Pattern VALUE_IN_WORDS = Pattern.compile(AMOUNT + "(?:\\s*\\((?<words>[^)]+)\\))?");
 
     private final LegalReferences legalReferences;
     private final CitationParser citationParser;
@@ -73,7 +74,7 @@ public class ValueUpdates {
     }
 
     private Matcher firstValue(Document document) {
-        Matcher value = VALUE.matcher(document.getText());
+        Matcher value = VALUE_IN_WORDS.matcher(document.getText());
 
         if (!value.find()) {
             throw new IllegalStateException("Sem valor em: " + document.getText());

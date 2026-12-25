@@ -4,7 +4,9 @@ public record LlmCallSettings(
 
         AiProvider provider,
         String model,
-        Integer maxTokens
+        Integer maxTokens,
+        String reasoningEffort,
+        Integer contextWindow
 
 ) {
 }

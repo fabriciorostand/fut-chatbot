@@ -56,7 +56,7 @@ import static org.mockito.Mockito.when;
 class BiddingResultServiceTest {
 
     private static final String CNPJ = "27834977000160";
-    private static final AskedBidding ASKED = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", "", "Quem ganhou?");
+    private static final AskedBidding ASKED = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", "");
 
     @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(EvalDatabase.PGVECTOR);
@@ -180,7 +180,7 @@ class BiddingResultServiceTest {
 
     @Test
     void readsTheChosenBiddingOnlyOnce() {
-        AskedBidding chosen = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000024/2026", "Quem ganhou?");
+        AskedBidding chosen = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000024/2026");
         when(pncpApi.purchaseOf(CNPJ, 2026, 24)).thenReturn(purchase(24));
         publishWinnerOf(24);
 
@@ -195,8 +195,8 @@ class BiddingResultServiceTest {
 
     @Test
     void tellsWhatIsMissingToFindTheBidding() {
-        AskedBidding withoutNumber = new AskedBidding(List.of("SAAE"), "Linhares", "Pregão", "", "", "Quem ganhou?");
-        AskedBidding unknown = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000099/2026", "Quem ganhou?");
+        AskedBidding withoutNumber = new AskedBidding(List.of("SAAE"), "Linhares", "Pregão", "", "");
+        AskedBidding unknown = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000099/2026");
         when(pncpAgencySearch.cnpjOf(ASKED)).thenReturn(Optional.empty());
         when(pncpApi.purchaseOf(CNPJ, 2026, 99)).thenThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "", HttpHeaders.EMPTY, new byte[0], null));
 

@@ -4,7 +4,6 @@ import com.chatbot.bula.configs.langfuse.LlmCall;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -20,21 +19,7 @@ public record EvalConfig(
 
 ) {
 
-    private static final String ANSWER = "answer";
     private static final String READING = "reading";
-    private static final Set<LlmCall> ANSWER_CALLS = EnumSet.of(
-            LlmCall.ANSWER_QUESTION,
-            LlmCall.ANSWER_FILES,
-            LlmCall.ANSWER_FILE_QUESTION,
-            LlmCall.ANSWER_COMPANY_QUESTION,
-            LlmCall.ANSWER_REQUIREMENTS,
-            LlmCall.ANSWER_COMPLIANCE,
-            LlmCall.ANSWER_TEAM,
-            LlmCall.ANSWER_CLAUSES,
-            LlmCall.ANSWER_INCONSISTENCIES,
-            LlmCall.ANSWER_RESULTS,
-            LlmCall.ANSWER_SIMILAR_BIDDINGS
-    );
 
     public String name() {
         List<String> parts = new ArrayList<>();
@@ -71,10 +56,6 @@ public record EvalConfig(
     }
 
     private static String keyOf(LlmCall call) {
-        if (ANSWER_CALLS.contains(call)) {
-            return ANSWER;
-        }
-
         if (call == LlmCall.READ_WHOLE_FILE || call == LlmCall.READ_CLAUSES || call == LlmCall.READ_INCONSISTENCIES) {
             return READING;
         }

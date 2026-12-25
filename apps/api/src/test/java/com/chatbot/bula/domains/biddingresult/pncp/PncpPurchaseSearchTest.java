@@ -82,7 +82,7 @@ class PncpPurchaseSearchTest {
 
     @Test
     void searchesTheAskedNumberInEveryQuarterOfItsYear() {
-        AskedBidding asked = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", "", "Quem ganhou?");
+        AskedBidding asked = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", "");
         when(pncpApi.purchasesOf(CNPJ, 6, LocalDate.of(2026, 4, 1), LocalDate.of(2026, 6, 30), 1, 50))
                 .thenReturn(Optional.of(new PncpPurchasePage(List.of(PURCHASE), 0)));
 

@@ -18,9 +18,9 @@ public class ReferenceExtractor {
     private final PromptTemplate referenceExtractionTemplate;
     private final DocumentCatalog documentCatalog;
 
-    public QuestionReferences extract(String question, String previousMessages) {
+    public QuestionReferences extract(String question) {
         ExtractedReferences extracted = referenceChatClient.prompt()
-                .user(referenceExtractionTemplate.render(Map.of("question", question, "history", previousMessages)))
+                .user(referenceExtractionTemplate.render(Map.of("question", question)))
                 .advisors(AdvisorParams.ENABLE_NATIVE_STRUCTURED_OUTPUT)
                 .call()
                 .entity(ExtractedReferences.class);

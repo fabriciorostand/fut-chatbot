@@ -20,6 +20,7 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Entity
@@ -71,6 +72,22 @@ public class CostSheetEntity {
     @CollectionTable(name = "cost_sheet_taxes", joinColumns = @JoinColumn(name = "cost_sheet_id"))
     @OrderColumn(name = "position")
     private List<CostSheetTax> taxes = new ArrayList<>();
+
+    public CostSheetEntity withQuantities(Map<String, Integer> quantitiesByRole) {
+        List<CostSheetRole> changedRoles = roles.stream()
+                .map(role -> role.withQuantity(quantitiesByRole.getOrDefault(role.name(), role.quantity())))
+                .toList();
+        CostSheetEntity simulated = new CostSheetEntity();
+        simulated.setUploadedFile(uploadedFile);
+        simulated.setContractMonths(contractMonths);
+        simulated.setAdministrativeRate(administrativeRate);
+        simulated.setProfitRate(profitRate);
+        simulated.setRoles(changedRoles);
+        simulated.setItems(List.copyOf(items));
+        simulated.setTaxes(List.copyOf(taxes));
+
+        return simulated;
+    }
 
     public BigDecimal laborCost() {
         return roles.stream()

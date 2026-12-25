@@ -23,6 +23,8 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CostSheetService {
 
+    private static final String UNKNOWN_COST_SHEET = "Não há planilha com esse número nesta conversa.";
+
     private final CostSheetRepository costSheetRepository;
     private final CostSheetDescription costSheetDescription;
     private final CollectiveAgreementService collectiveAgreementService;
@@ -70,12 +72,14 @@ public class CostSheetService {
     }
 
     @Transactional(readOnly = true)
-    public Optional<DescribedCostSheet> bidsOf(BiddingFiles bidding, UUID chatId) {
-        return lastOfEachBidding(chatId)
-                .stream()
-                .filter(costSheet -> bidding.includes(costSheet.getUploadedFile()))
-                .map(costSheet -> new DescribedCostSheet(costSheet.getUploadedFile(), bidsOf(costSheet)))
-                .findFirst();
+    public String simulateTeam(UUID chatId, int costSheetNumber, Map<String, Integer> quantitiesByRole) {
+        List<CostSheetEntity> costSheets = List.copyOf(lastOfEachBidding(chatId));
+
+        if (costSheetNumber < 1 || costSheetNumber > costSheets.size()) {
+            return UNKNOWN_COST_SHEET;
+        }
+
+        return simulateTeam(costSheets.get(costSheetNumber - 1), quantitiesByRole);
     }
 
     @Transactional(readOnly = true)
@@ -83,6 +87,21 @@ public class CostSheetService {
         return costSheetRepository.findByUploadedFileId(uploadedFile.getId())
                 .map(costSheetDescription::of)
                 .orElseThrow();
+    }
+
+    private String simulateTeam(CostSheetEntity costSheet, Map<String, Integer> quantitiesByRole) {
+        List<String> roles = costSheet.getRoles()
+                .stream()
+                .map(CostSheetRole::name)
+                .toList();
+
+        if (!roles.containsAll(quantitiesByRole.keySet())) {
+            return "Há cargo que não está na planilha. Os cargos dela são: " + String.join("; ", roles) + ".";
+        }
+
+        CostSheetEntity simulated = costSheet.withQuantities(quantitiesByRole);
+
+        return costSheetDescription.teamSimulationOf(costSheet, simulated, companyProfileService.minimumProfits(), estimatedValueOf(costSheet));
     }
 
     private Collection<CostSheetEntity> lastOfEachBidding(UUID chatId) {

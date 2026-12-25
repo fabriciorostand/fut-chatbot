@@ -37,3 +37,6 @@ Desktop.ini
 # Temporary files
 *.tmp
 *~
+
+# Learning materials
+/lessons

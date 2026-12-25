@@ -51,7 +51,7 @@ class QuestionEval {
     private final EvalDatabase database = new EvalDatabase(POSTGRES);
 
     @Test
-    void evaluate() throws IOException {
+    void evaluate() throws Exception {
         EvalMatrix matrix = read(System.getProperty("eval.matrix", "evals/smoke.json"), new TypeReference<>() {});
 
         for (EvalConfig config : matrix.configs()) {
@@ -59,8 +59,9 @@ class QuestionEval {
         }
     }
 
-    private void runConfig(EvalConfig config) throws IOException {
+    private void runConfig(EvalConfig config) throws Exception {
         try (ConfigurableApplicationContext context = start(config)) {
+            database.loadVectorStore(context);
             RestClient restClient = restClientOf(context);
             Map<String, UUID> uploaded = new HashMap<>();
 

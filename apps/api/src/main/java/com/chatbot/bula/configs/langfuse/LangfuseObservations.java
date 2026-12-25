@@ -10,11 +10,14 @@ import io.micrometer.observation.ObservationFilter;
 import io.micrometer.observation.ObservationView;
 import org.springframework.ai.chat.client.advisor.observation.AdvisorObservationContext;
 import org.springframework.ai.chat.client.observation.ChatClientObservationContext;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.chat.observation.ChatModelObservationContext;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.observation.EmbeddingModelObservationContext;
+import org.springframework.ai.tool.observation.ToolCallingObservationContext;
 import org.springframework.ai.vectorstore.observation.VectorStoreObservationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,7 +25,9 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Configuration
 public class LangfuseObservations {
@@ -38,6 +43,10 @@ public class LangfuseObservations {
 
             if (context instanceof VectorStoreObservationContext search && search.getQueryResponse() != null) {
                 describeRetrieval(search, legalReferences);
+            }
+
+            if (context instanceof ToolCallingObservationContext tool) {
+                describeTool(tool);
             }
 
             if (context instanceof EmbeddingModelObservationContext) {
@@ -98,10 +107,20 @@ public class LangfuseObservations {
                 .getResults()
                 .stream()
                 .map(Generation::getOutput)
-                .map(Message::getText)
+                .map(this::contentOf)
                 .toList();
 
         chat.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.output", jsonMapper.writeValueAsString(String.join("\n", completion))));
+    }
+
+    private void describeTool(ToolCallingObservationContext tool) {
+        typed(tool, "tool");
+        tool.setContextualName(tool.getToolDefinition().name());
+        tool.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.input", tool.getToolCallArguments()));
+
+        if (tool.getToolCallResult() != null) {
+            tool.addHighCardinalityKeyValue(KeyValue.of("langfuse.observation.output", tool.getToolCallResult()));
+        }
     }
 
     private void describeRetrieval(VectorStoreObservationContext search, LegalReferences legalReferences) {
@@ -143,8 +162,28 @@ public class LangfuseObservations {
     private Map<String, String> messageOf(Message message) {
         return Map.of(
                 "role", message.getMessageType().getValue(),
-                "content", message.getText()
+                "content", contentOf(message)
         );
+    }
+
+    private String contentOf(Message message) {
+        if (message instanceof ToolResponseMessage toolResponse) {
+            return toolResponse.getResponses()
+                    .stream()
+                    .map(response -> response.name() + ": " + response.responseData())
+                    .collect(Collectors.joining("\n\n"));
+        }
+
+        String text = Objects.requireNonNullElse(message.getText(), "");
+
+        if (message instanceof AssistantMessage answer && answer.hasToolCalls()) {
+            return text + answer.getToolCalls()
+                    .stream()
+                    .map(toolCall -> toolCall.name() + toolCall.arguments())
+                    .collect(Collectors.joining("\n"));
+        }
+
+        return text;
     }
 
     private void typed(Observation.Context context, String type) {

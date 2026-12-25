@@ -1,9 +1,9 @@
 Liste as normas e os dispositivos legais que o usuário citou. Não responda à pergunta.
 
-- norms: as normas citadas na pergunta atual ou nas mensagens anteriores, com número e ano
+- norms: as normas citadas na pergunta, com número e ano
   (exemplos: 14.133/2021, 8.666/1993, 67/2021). Reconheça também a norma escrita sem ponto,
   com ano de 2 dígitos ou por um apelido conhecido.
-- citations: os dispositivos que a pergunta atual cita pelo número do artigo. Pergunta que
+- citations: os dispositivos que a pergunta cita pelo número do artigo. Pergunta que
   não cita número de artigo não tem citations.
   - article: número do artigo, com a letra se houver.
   - paragraph: número do parágrafo, ou "único", só se o usuário citar um parágrafo.
@@ -20,8 +20,5 @@ Exemplos:
 - "Como funciona o pregão na Lei 10.520?": norms 10.520/2002; sem citations.
 - "O que é sobrepreço?": sem norms; sem citations.
 
-Mensagens anteriores do usuário:
-{history}
-
-Pergunta atual:
+Pergunta:
 {question}

@@ -3,12 +3,8 @@ package com.chatbot.bula.rag;
 import com.chatbot.bula.configs.ai.RetrievalProperties;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.messages.Message;
-import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.ai.chat.prompt.PromptTemplate;
 import org.springframework.ai.document.Document;
-import org.springframework.ai.rag.Query;
-import org.springframework.ai.rag.retrieval.search.DocumentRetriever;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -22,7 +18,7 @@ import java.util.stream.Stream;
 
 @Component
 @RequiredArgsConstructor
-public class MultiQueryRetriever implements DocumentRetriever {
+public class MultiQueryRetriever {
 
     private static final int RRF_K = 60;
 
@@ -38,11 +34,10 @@ public class MultiQueryRetriever implements DocumentRetriever {
     private final LegalReferences legalReferences;
     private final RetrievalProperties properties;
 
-    @Override
-    public List<Document> retrieve(Query query) {
-        QuestionReferences references = referenceExtractor.extract(originalOf(query), previousUserMessagesOf(query));
-        List<Document> cited = citedIn(references.citations(), query);
-        List<Document> passages = Stream.concat(cited.stream(), relatedTo(query, references, cited).stream())
+    public List<Document> retrieve(String question) {
+        QuestionReferences references = referenceExtractor.extract(question);
+        List<Document> cited = citedIn(references.citations(), question);
+        List<Document> passages = Stream.concat(cited.stream(), relatedTo(question, references, cited).stream())
                 .collect(Collectors.toMap(Document::getId, Function.identity(), (first, second) -> first, LinkedHashMap::new))
                 .values()
                 .stream()
@@ -53,19 +48,14 @@ public class MultiQueryRetriever implements DocumentRetriever {
                 .toList();
     }
 
-    private List<Document> citedIn(List<LegalCitation> citations, Query query) {
+    private List<Document> citedIn(List<LegalCitation> citations, String question) {
         return citations.stream()
-                .flatMap(citation -> citedProvisions.find(citation, query.text()).stream())
+                .flatMap(citation -> citedProvisions.find(citation, question).stream())
                 .toList();
     }
 
-    private String originalOf(Query query) {
-        return (String) query.context()
-                .getOrDefault(OriginalQuestion.CONTEXT_KEY, query.text());
-    }
-
-    private List<Document> relatedTo(Query query, QuestionReferences references, List<Document> cited) {
-        List<String> searches = searchesFor(query, cited);
+    private List<Document> relatedTo(String question, QuestionReferences references, List<Document> cited) {
+        List<String> searches = searchesFor(question, cited);
         List<String> mentioned = references.documentNames();
 
         if (mentioned.isEmpty()) {
@@ -85,22 +75,15 @@ public class MultiQueryRetriever implements DocumentRetriever {
                 .toList();
     }
 
-    private String previousUserMessagesOf(Query query) {
-        return query.history().stream()
-                .filter(message -> message.getMessageType() == MessageType.USER)
-                .map(Message::getText)
-                .collect(Collectors.joining("\n"));
-    }
-
-    private List<String> searchesFor(Query query, List<Document> cited) {
+    private List<String> searchesFor(String question, List<Document> cited) {
         if (!cited.isEmpty()) {
-            return subjectsOf(Stream.of(query.text()))
+            return subjectsOf(Stream.of(question))
                     .toList();
         }
 
-        Stream<String> reformulations = Stream.concat(Stream.of(query.text()), alternativesTo(query.text()));
+        Stream<String> reformulations = Stream.concat(Stream.of(question), alternativesTo(question));
 
-        return Stream.concat(Stream.of(originalOf(query)), subjectsOf(reformulations))
+        return Stream.concat(Stream.of(question), subjectsOf(reformulations))
                 .distinct()
                 .toList();
     }

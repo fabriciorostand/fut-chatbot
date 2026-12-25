@@ -22,7 +22,6 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -34,13 +33,12 @@ class ChallengePreparerTest {
     private static final List<String> LAWS = List.of("Lei nº 14.133/2021");
     private static final BiddingFiles BIDDING = new BiddingFiles(null, "Pregão 05/2026", "Pregão 05/2026", List.of(UUID.randomUUID()));
 
-    private final ChallengeInterpreter interpreter = mock(ChallengeInterpreter.class);
     private final ChallengeDeadlines deadlines = mock(ChallengeDeadlines.class);
     private final ClauseService clauseService = mock(ClauseService.class);
     private final InconsistencyService inconsistencyService = mock(InconsistencyService.class);
     private final FileChunkIndex fileChunkIndex = mock(FileChunkIndex.class);
     private final ProvisionIndex provisionIndex = mock(ProvisionIndex.class);
-    private final ChallengePreparer preparer = new ChallengePreparer(interpreter, deadlines, clauseService,
+    private final ChallengePreparer preparer = new ChallengePreparer(deadlines, clauseService,
             inconsistencyService, fileChunkIndex, provisionIndex);
 
     @BeforeEach
@@ -51,7 +49,6 @@ class ChallengePreparerTest {
 
     @Test
     void challengesOnlyTheClausesWithIllegalSigns() {
-        ask(ChallengeType.IMPUGNATION, "");
         when(clauseService.clausesOf(BIDDING)).thenReturn(List.of(
                 clause("Multa de 50% do contrato.", 31, RiskLevel.ILLEGAL_SIGN),
                 clause("Multa de mora de 0,5% ao dia.", 32, RiskLevel.HEAVY)
@@ -59,7 +56,7 @@ class ChallengePreparerTest {
         Document article = new Document("Art. 156, § 3º: a multa não excede 30%.");
         when(provisionIndex.search("Multas e sanções: Multa de 50% do contrato.", LAWS, 3)).thenReturn(List.of(article));
 
-        ChallengeMaterial material = preparer.prepare(BIDDING, "redija a impugnação", List.of());
+        ChallengeMaterial material = preparer.prepare(BIDDING, ChallengeType.IMPUGNATION, "");
 
         assertThat(material.points()).isEqualTo("- Multas e sanções (edital, p. 31): Multa de 50% do contrato."
                 + " Motivo: Passa do limite. Fundamento: Lei 14.133/2021, art. 156, § 3º.");
@@ -69,7 +66,6 @@ class ChallengePreparerTest {
 
     @Test
     void keepsAProvisionOnceWhenTwoClausesFindIt() {
-        ask(ChallengeType.IMPUGNATION, "");
         when(clauseService.clausesOf(BIDDING)).thenReturn(List.of(
                 clause("Multa de 50% do contrato.", 31, RiskLevel.ILLEGAL_SIGN),
                 clause("Multa de 40% da parcela.", 33, RiskLevel.ILLEGAL_SIGN)
@@ -77,12 +73,11 @@ class ChallengePreparerTest {
         Document article = new Document("Art. 156, § 3º: a multa não excede 30%.");
         when(provisionIndex.search(anyString(), eq(LAWS), anyInt())).thenReturn(List.of(article));
 
-        assertThat(preparer.prepare(BIDDING, "redija a impugnação", List.of()).provisions()).containsExactly(article);
+        assertThat(preparer.prepare(BIDDING, ChallengeType.IMPUGNATION, "").provisions()).containsExactly(article);
     }
 
     @Test
     void asksToClarifyTheInconsistencies() {
-        ask(ChallengeType.CLARIFICATION, "");
         InconsistencyEntity inconsistency = new InconsistencyEntity();
         inconsistency.setUploadedFile(notice());
         inconsistency.setPage(35);
@@ -91,7 +86,7 @@ class ChallengePreparerTest {
         inconsistency.setProposalEffect("Muda o custo.");
         when(inconsistencyService.inconsistenciesOf(BIDDING)).thenReturn(List.of(inconsistency));
 
-        ChallengeMaterial material = preparer.prepare(BIDDING, "peça esclarecimento das divergências", List.of());
+        ChallengeMaterial material = preparer.prepare(BIDDING, ChallengeType.CLARIFICATION, "");
 
         assertThat(material.type()).isEqualTo(ChallengeType.CLARIFICATION);
         assertThat(material.points()).isEqualTo("## Garantia contratual\n- Trecho (edital, p. 35): Não haverá garantia.\n"
@@ -102,13 +97,12 @@ class ChallengePreparerTest {
 
     @Test
     void challengesTheCitedPointWithTheNoticeAndTheLaw() {
-        ask(ChallengeType.IMPUGNATION, "capital social de 20%");
         Document excerpt = new Document("Capital social mínimo de 20%.", new PageReference("edital.pdf", "edital", 12).toMetadata());
         Document article = new Document("Art. 69, § 4º: até 10% do valor estimado.");
         when(fileChunkIndex.search("capital social de 20%", BIDDING.fileIds(), 6)).thenReturn(List.of(excerpt));
         when(provisionIndex.search("capital social de 20%", LAWS, 3)).thenReturn(List.of(article));
 
-        ChallengeMaterial material = preparer.prepare(BIDDING, "contesta o capital social de 20%", List.of());
+        ChallengeMaterial material = preparer.prepare(BIDDING, ChallengeType.IMPUGNATION, "capital social de 20%");
 
         assertThat(material.points()).isEqualTo("capital social de 20%\n\nTrechos do edital:\n[edital, p. 12]\nCapital social mínimo de 20%.");
         assertThat(material.chunks()).containsExactly(excerpt);
@@ -117,10 +111,9 @@ class ChallengePreparerTest {
 
     @Test
     void leavesThePointsEmptyWhenNoClauseLooksIllegal() {
-        ask(ChallengeType.IMPUGNATION, "");
         when(clauseService.clausesOf(BIDDING)).thenReturn(List.of(clause("Pagamento em 30 dias.", 28, RiskLevel.NORMAL)));
 
-        ChallengeMaterial material = preparer.prepare(BIDDING, "redija a impugnação", List.of());
+        ChallengeMaterial material = preparer.prepare(BIDDING, ChallengeType.IMPUGNATION, "");
 
         assertThat(material.points()).isEmpty();
         assertThat(material.provisions()).isEmpty();
@@ -128,19 +121,14 @@ class ChallengePreparerTest {
 
     @Test
     void letsThePageOfTheDeadlineBeCited() {
-        ask(ChallengeType.IMPUGNATION, "");
         when(clauseService.clausesOf(BIDDING)).thenReturn(List.of(clause("Multa de 50% do contrato.", 31, RiskLevel.ILLEGAL_SIGN)));
         when(deadlines.of(BIDDING, ChallengeType.IMPUGNATION))
                 .thenReturn(new ChallengeDeadline(null, new PageReference("edital.pdf", "edital", 14), "Prazo (edital, p. 14)."));
 
-        assertThat(preparer.prepare(BIDDING, "redija a impugnação", List.of()).citablePages())
+        assertThat(preparer.prepare(BIDDING, ChallengeType.IMPUGNATION, "").citablePages())
                 .extracting(PageReference::of)
                 .extracting(PageReference::page)
                 .containsExactly(31, 14);
-    }
-
-    private void ask(ChallengeType type, String point) {
-        when(interpreter.understand(anyString(), anyList())).thenReturn(new UnderstoodChallenge(type, point));
     }
 
     private ClauseEntity clause(String description, int page, RiskLevel riskLevel) {

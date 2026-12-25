@@ -51,7 +51,7 @@ class PncpPurchaseMatcherTest {
         PncpPurchase first = purchase(59, "90001", "35014.1/2025");
         PncpPurchase republished = purchase(60, "90001", "35014.1/2025");
         PncpPurchase second = purchase(62, "90001", "35014.2/2025");
-        AskedBidding asked = new AskedBidding(List.of("INSS"), "INSS", "Pregão", "90001/2026", "", "Quem ganhou?");
+        AskedBidding asked = new AskedBidding(List.of("INSS"), "INSS", "Pregão", "90001/2026", "");
 
         List<PncpPurchase> found = matcher.withNumberOf(asked, List.of(first, purchase(61, "90002", "35014.3/2025"), republished, second));
 

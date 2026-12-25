@@ -12,32 +12,8 @@ import org.springframework.core.io.Resource;
 @Configuration
 public class SimilarBiddingConfig {
 
-    @Value("classpath:ai/prompts/similar-biddings-system.st")
-    private Resource systemPrompt;
-
-    @Value("classpath:ai/prompts/sought-subject.st")
-    private Resource soughtSubjectPrompt;
-
     @Value("classpath:ai/prompts/similar-bidding-choice.st")
     private Resource similarBiddingChoicePrompt;
-
-    @Bean
-    public ChatClient similarBiddingsChatClient(LlmCallClients llmCallClients) {
-        return llmCallClients.builderFor(LlmCall.ANSWER_SIMILAR_BIDDINGS)
-                .defaultSystem(systemPrompt)
-                .build();
-    }
-
-    @Bean
-    public ChatClient soughtSubjectChatClient(LlmCallClients llmCallClients) {
-        return llmCallClients.builderFor(LlmCall.FIND_SOUGHT_SUBJECT)
-                .build();
-    }
-
-    @Bean
-    public PromptTemplate soughtSubjectTemplate() {
-        return new PromptTemplate(soughtSubjectPrompt);
-    }
 
     @Bean
     public ChatClient similarBiddingChoiceChatClient(LlmCallClients llmCallClients) {

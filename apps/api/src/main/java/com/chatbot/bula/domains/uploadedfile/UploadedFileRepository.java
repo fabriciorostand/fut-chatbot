@@ -19,12 +19,4 @@ public interface UploadedFileRepository extends JpaRepository<UploadedFileEntity
             """)
     List<UploadedFileEntity> findAllByChatId(UUID chatId);
 
-    @Query("""
-            SELECT COUNT(f) > 0
-            FROM MessageEntity m
-            JOIN m.files f
-            WHERE m.chat.id = :chatId
-            """)
-    boolean existsByChatId(UUID chatId);
-
 }

@@ -78,10 +78,6 @@ public class UploadedFileService {
                 .toList();
     }
 
-    public boolean existsInChat(UUID chatId) {
-        return uploadedFileRepository.existsByChatId(chatId);
-    }
-
     @Transactional
     public List<BiddingFiles> biddingsInChat(UUID chatId) {
         List<UploadedFileEntity> documents = uploadedFileRepository.findAllByChatId(chatId)

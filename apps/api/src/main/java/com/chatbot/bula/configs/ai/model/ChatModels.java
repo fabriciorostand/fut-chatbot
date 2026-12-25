@@ -16,6 +16,8 @@ import org.springframework.ai.model.openai.autoconfigure.OpenAiChatProperties;
 import org.springframework.ai.model.openai.autoconfigure.OpenAiCommonProperties;
 import org.springframework.ai.ollama.OllamaChatModel;
 import org.springframework.ai.ollama.api.OllamaApi;
+import org.springframework.ai.ollama.api.OllamaChatOptions;
+import org.springframework.ai.ollama.api.ThinkOption;
 import org.springframework.ai.ollama.management.ModelManagementOptions;
 import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.stereotype.Component;
@@ -23,10 +25,13 @@ import org.springframework.stereotype.Component;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 @Component
 @RequiredArgsConstructor
 public class ChatModels {
+
+    private static final String NO_REASONING = "none";
 
     private final Map<String, ChatModel> created = new HashMap<>();
 
@@ -46,21 +51,23 @@ public class ChatModels {
     private final GoogleGenAiChatProperties geminiChatProperties;
 
     public ChatModel of(LlmCallSettings settings) {
-        return created.computeIfAbsent(settings.provider() + "/" + settings.model(), key -> create(settings));
+        String key = "%s/%s/%s/%s".formatted(settings.provider(), settings.model(), settings.reasoningEffort(), settings.contextWindow());
+
+        return created.computeIfAbsent(key, newKey -> create(settings));
     }
 
     private ChatModel create(LlmCallSettings settings) {
         return switch (settings.provider()) {
-            case OLLAMA -> ollama(settings.model());
-            case OPENAI -> openAi(openAiProperties, openAiChatProperties, settings.model());
-            case GROQ -> openAi(groqProperties, groqChatProperties, settings.model());
-            case OPENROUTER -> openAi(openRouterProperties, openRouterChatProperties, settings.model());
+            case OLLAMA -> ollama(settings);
+            case OPENAI -> openAi(openAiProperties, openAiChatProperties, settings);
+            case GROQ -> openAi(groqProperties, groqChatProperties, settings);
+            case OPENROUTER -> openAi(openRouterProperties, openRouterChatProperties, settings);
             case ANTHROPIC -> anthropic(settings.model());
             case GEMINI -> gemini(settings.model());
         };
     }
 
-    private ChatModel ollama(String model) {
+    private ChatModel ollama(LlmCallSettings settings) {
         ModelManagementOptions modelManagement = new ModelManagementOptions(
                 ollamaInitializationProperties.getPullModelStrategy(),
                 List.of(),
@@ -70,16 +77,39 @@ public class ChatModels {
 
         return OllamaChatModel.builder()
                 .ollamaApi(ollamaApi)
-                .options(ollamaChatProperties.toOptions()
-                        .mutate()
-                        .model(model)
-                        .build())
+                .options(ollamaOptions(settings))
                 .modelManagementOptions(modelManagement)
                 .observationRegistry(observationRegistry)
                 .build();
     }
 
-    private ChatModel openAi(OpenAiCommonProperties connection, OpenAiChatProperties chat, String model) {
+    private OllamaChatOptions ollamaOptions(LlmCallSettings settings) {
+        OllamaChatOptions defaults = ollamaChatProperties.toOptions();
+        Integer contextWindow = Optional.ofNullable(settings.contextWindow())
+                .orElse(defaults.getNumCtx());
+        ThinkOption thinking = Optional.ofNullable(settings.reasoningEffort())
+                .map(this::thinkingOf)
+                .orElse(defaults.getThinkOption());
+
+        return defaults.mutate()
+                .model(settings.model())
+                .numCtx(contextWindow)
+                .thinkOption(thinking)
+                .build();
+    }
+
+    private ThinkOption thinkingOf(String reasoningEffort) {
+        if (reasoningEffort.equals(NO_REASONING)) {
+            return ThinkOption.ThinkBoolean.DISABLED;
+        }
+
+        return new ThinkOption.ThinkLevel(reasoningEffort);
+    }
+
+    private ChatModel openAi(OpenAiCommonProperties connection, OpenAiChatProperties chat, LlmCallSettings settings) {
+        String reasoningEffort = Optional.ofNullable(settings.reasoningEffort())
+                .orElse(chat.getReasoningEffort());
+
         return OpenAiChatModel.builder()
                 .options(chat.toOptions()
                         .mutate()
@@ -87,7 +117,8 @@ public class ChatModels {
                         .apiKey(connection.getApiKey())
                         .timeout(connection.getTimeout())
                         .maxRetries(connection.getMaxRetries())
-                        .model(model)
+                        .model(settings.model())
+                        .reasoningEffort(reasoningEffort)
                         .build())
                 .observationRegistry(observationRegistry)
                 .build();

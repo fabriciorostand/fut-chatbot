@@ -19,9 +19,7 @@ public class AnswerSources {
 
     public List<String> of(ChatRequestContext chatRequest) {
         List<String> norms = legalReferences.citations(chatRequest.getDocuments());
-        Stream<String> pages = chatRequest.getFileAnswers()
-                .stream()
-                .flatMap(fileAnswer -> pageCitations.sourcesOf(fileAnswer.getText().toString(), fileAnswer.getChunks()).stream());
+        List<String> pages = pageCitations.sourcesOf(chatRequest.getAnswer().toString(), chatRequest.getFilePages());
         Stream<String> profile = chatRequest.isUsedCompanyProfile() ? Stream.of(COMPANY_PROFILE) : Stream.empty();
 
         Stream<String> collectiveAgreement = Stream.ofNullable(chatRequest.getCollectiveAgreement())
@@ -32,7 +30,7 @@ public class AnswerSources {
                 .stream()
                 .map(number -> "PNCP " + number);
 
-        return Stream.of(norms.stream(), pages, chatRequest.getCostSheets().stream(), collectiveAgreement, pncp, profile)
+        return Stream.of(norms.stream(), pages.stream(), chatRequest.getCostSheets().stream(), collectiveAgreement, pncp, profile)
                 .flatMap(sources -> sources)
                 .distinct()
                 .toList();

@@ -19,6 +19,8 @@ import java.util.stream.Collectors;
 public class CostSheetDescription {
 
     private static final Locale BRAZIL = Locale.forLanguageTag("pt-BR");
+    private static final String BELOW_HALF = " e abaixo da metade dele, o que é indício de preço inexequível em órgão federal, ou em estado e município "
+            + "que use repasse da União (IN SEGES/ME 73/2022, art. 34). Não desclassifica sozinho, mas a empresa precisa provar que consegue executar";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public String of(CostSheetEntity costSheet) {
@@ -43,17 +45,36 @@ public class CostSheetDescription {
     }
 
     public String bidsOf(CostSheetEntity costSheet, MinimumProfits minimumProfits, BigDecimal estimatedValue) {
+        return bidsOf(costSheet, "Preço atual da proposta", minimumProfits, estimatedValue);
+    }
+
+    public String teamSimulationOf(CostSheetEntity costSheet, CostSheetEntity simulated, MinimumProfits minimumProfits, BigDecimal estimatedValue) {
+        return """
+                Certame: %s
+
+                Equipe simulada:
+                %s
+
+                Só a mão de obra mudou. Os outros custos continuam em %s.
+                Preço da proposta sem a mudança: %s
+
+                %s"""
+                .formatted(biddingOf(costSheet.getUploadedFile()), teamOf(simulated), money(costSheet.otherCosts()), money(costSheet.price()),
+                        bidsOf(simulated, "Preço da proposta com a mudança", minimumProfits, estimatedValue));
+    }
+
+    private String bidsOf(CostSheetEntity costSheet, String priceLabel, MinimumProfits minimumProfits, BigDecimal estimatedValue) {
         return """
                 Lances para todo o contrato:
                 - Menor lance em alocação de mão de obra (lucro mínimo de %s): %s
                 - Menor lance em projeto de software (lucro mínimo de %s): %s
                 - Ponto de equilíbrio (lucro zero): %s
-                - Preço atual da proposta: %s
+                - %s: %s
                 - Valor estimado no edital: %s"""
                 .formatted(percentage(minimumProfits.staffing()), bid(costSheet.priceWithProfit(minimumProfits.staffing()), estimatedValue),
                         percentage(minimumProfits.software()), bid(costSheet.priceWithProfit(minimumProfits.software()), estimatedValue),
                         bid(costSheet.priceWithProfit(BigDecimal.ZERO), estimatedValue),
-                        bid(costSheet.price(), estimatedValue),
+                        priceLabel, bid(costSheet.price(), estimatedValue),
                         estimateOf(costSheet, estimatedValue));
     }
 
@@ -84,7 +105,9 @@ public class CostSheetDescription {
         String position = difference.signum() > 0 ? "acima" : "abaixo";
         String comparison = difference.signum() == 0 ? "igual ao valor estimado" : money(difference.abs()) + " " + position + " do valor estimado";
 
-        return money(price) + ", " + comparison + (price.multiply(BigDecimal.valueOf(2)).compareTo(estimatedValue) < 0 ? " e abaixo da metade dele" : "");
+        boolean belowHalf = price.multiply(BigDecimal.valueOf(2)).compareTo(estimatedValue) < 0;
+
+        return money(price) + ", " + comparison + (belowHalf ? BELOW_HALF : "");
     }
 
     private String estimateOf(CostSheetEntity costSheet, BigDecimal estimatedValue) {

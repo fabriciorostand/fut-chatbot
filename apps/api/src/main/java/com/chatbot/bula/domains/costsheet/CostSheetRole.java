@@ -53,4 +53,8 @@ public record CostSheetRole(
                 .multiply(BigDecimal.valueOf(months));
     }
 
+    public CostSheetRole withQuantity(int newQuantity) {
+        return new CostSheetRole(name, newQuantity, weeklyHours, salary, allowances, chargesRate, benefits, severanceRate, replacementRate);
+    }
+
 }

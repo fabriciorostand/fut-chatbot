@@ -1,6 +1,5 @@
 package com.chatbot.bula.domains.biddingresult;
 
-import com.chatbot.bula.domains.bidding.BiddingEntity;
 import com.chatbot.bula.domains.biddingresult.pncp.PncpControlNumber;
 
 import java.util.ArrayList;
@@ -16,8 +15,7 @@ public record AskedBidding(
         String agencyKeyword,
         String modality,
         String number,
-        String pncpNumber,
-        String fullQuestion
+        String pncpNumber
 
 ) {
 
@@ -66,12 +64,6 @@ public record AskedBidding(
         }
 
         return missing;
-    }
-
-    public boolean hasNumberOf(BiddingEntity bidding) {
-        return hasNumber()
-                && numberWithoutYear().equals(bidding.getNumber())
-                && Objects.equals(bidding.getYear(), year());
     }
 
     public String description() {

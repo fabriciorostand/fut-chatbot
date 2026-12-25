@@ -13,7 +13,6 @@ public interface MessageRepository extends JpaRepository<MessageEntity, UUID> {
     List<MessageEntity> findAllByChatIdOrderBySentAtAsc(UUID chatId);
     Page<MessageEntity> findAllByChatId(UUID chatId, Pageable pageable);
     Optional<MessageEntity> findFirstByChatIdAndSenderOrderBySentAtDesc(UUID chatId, MessageSender sender);
-    List<MessageEntity> findTop2ByChatIdOrderBySentAtDesc(UUID chatId);
 
     @Query("""
             SELECT b.id

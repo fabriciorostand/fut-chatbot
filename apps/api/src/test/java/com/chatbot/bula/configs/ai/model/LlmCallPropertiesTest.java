@@ -14,18 +14,18 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LlmCallPropertiesTest {
 
-    private static final LlmCallSettings OLLAMA = new LlmCallSettings(AiProvider.OLLAMA, "qwen3:4b-instruct", null);
+    private static final LlmCallSettings OLLAMA = new LlmCallSettings(AiProvider.OLLAMA, "qwen3:4b-instruct", null, null, null);
 
     @Test
     void givesTheSettingsOfEachCall() {
         Map<LlmCall, LlmCallSettings> calls = allCalls();
-        LlmCallSettings reading = new LlmCallSettings(AiProvider.GEMINI, "gemini-3.5-flash-lite", null);
+        LlmCallSettings reading = new LlmCallSettings(AiProvider.GEMINI, "gemini-3.5-flash-lite", null, null, null);
         calls.put(LlmCall.READ_WHOLE_FILE, reading);
 
         LlmCallProperties properties = new LlmCallProperties(calls);
 
         assertEquals(reading, properties.settingsOf(LlmCall.READ_WHOLE_FILE));
-        assertEquals(OLLAMA, properties.settingsOf(LlmCall.CLASSIFY_REQUEST));
+        assertEquals(OLLAMA, properties.settingsOf(LlmCall.CONDUCT_CHAT));
     }
 
     @Test

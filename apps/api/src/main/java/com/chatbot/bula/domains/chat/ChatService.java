@@ -17,6 +17,8 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ChatService {
 
+    private static final int TITLE_LIMIT = 80;
+
     private final ChatRepository chatRepository;
     private final ChatMapper chatMapper;
     private final ChatClient titleChatClient;
@@ -55,7 +57,12 @@ public class ChatService {
             throw new TitleGenerationException("A LLM não retornou um título válido");
         }
 
-        return title.strip();
+        return limited(title.strip());
+    }
+
+    private String limited(String title) {
+        return title.substring(0, Math.min(title.length(), TITLE_LIMIT))
+                .strip();
     }
 
 }
