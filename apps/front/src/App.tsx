@@ -14,6 +14,8 @@ import {
   ApiError,
   CHAT_ID_STORAGE_KEY,
   FAILED_MESSAGE_STORAGE_KEY,
+  INVALID_MESSAGE_STATUS,
+  MAX_MESSAGE_CHARACTERS,
   TITLE_GENERATION_FAILED_STATUS,
   getChatHistory,
   listChats,
@@ -945,9 +947,14 @@ function App() {
           })
         }
 
+        const isInvalidMessage =
+          error instanceof ApiError && error.status === INVALID_MESSAGE_STATUS
+
         markAssistantMessageAsError(
           assistantMessage.id,
-          'Não foi possível enviar sua mensagem. Verifique se a API está no ar e tente novamente.',
+          isInvalidMessage
+            ? 'Sua mensagem não foi aceita. Confira se ela tem no máximo 8.000 caracteres e envie de novo.'
+            : 'Não foi possível enviar sua mensagem. Verifique se a API está no ar e tente novamente.',
         )
       } finally {
         setIsStreaming(false)
@@ -1253,6 +1260,13 @@ function App() {
                 </p>
               )}
 
+              {input.length >= MAX_MESSAGE_CHARACTERS && (
+                <p className="attach-notice" role="status">
+                  A mensagem chegou ao limite de 8.000 caracteres. Se você colou
+                  um texto maior, o final foi cortado.
+                </p>
+              )}
+
               {stagedFiles.length > 0 && (
                 <ul className="staged-files" aria-label="Arquivos anexados">
                   {stagedFiles.map((staged) => (
@@ -1355,6 +1369,7 @@ function App() {
                   onChange={(event) => setInput(event.target.value)}
                   onKeyDown={handleKeyDown}
                   placeholder="Escreva sua mensagem..."
+                  maxLength={MAX_MESSAGE_CHARACTERS}
                   rows={1}
                   disabled={isLoadingHistory}
                   autoComplete="off"

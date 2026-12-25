@@ -62,6 +62,20 @@ class MessageControllerTest {
     }
 
     @Test
+    void acceptsMessageAtTheSizeLimit() throws Exception {
+        when(messageService.sendMessage(any(), any())).thenReturn(Flux.empty());
+
+        send("{\"message\": \"" + "a".repeat(8000) + "\"}").andExpect(status().isOk());
+    }
+
+    @Test
+    void rejectsMessageOverTheSizeLimit() throws Exception {
+        send("{\"message\": \"" + "a".repeat(8001) + "\"}").andExpect(status().isBadRequest());
+
+        verifyNoInteractions(messageService);
+    }
+
+    @Test
     void returnsNotFoundForUnknownFile() throws Exception {
         when(messageService.sendMessage(any(), any())).thenThrow(new EntityNotFoundException());
 

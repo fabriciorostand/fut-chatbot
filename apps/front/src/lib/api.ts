@@ -8,6 +8,12 @@ export const FAILED_MESSAGE_STORAGE_KEY = 'licita-failed-message'
 /** Status retornado pela API quando a geração do título da primeira mensagem falha. */
 export const TITLE_GENERATION_FAILED_STATUS = 502
 
+/** Status retornado pela API quando a mensagem não é aceita, como ao passar do limite de caracteres. */
+export const INVALID_MESSAGE_STATUS = 400
+
+/** Mesmo limite de caracteres por mensagem do backend (`MessageRequest`). */
+export const MAX_MESSAGE_CHARACTERS = 8000
+
 export interface FailedMessageDraft {
   chatId: string | null
   text: string
