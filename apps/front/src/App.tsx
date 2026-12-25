@@ -1071,7 +1071,7 @@ function App() {
     >
       <aside className="sidebar" aria-label="Conversas">
         <div className="sidebar-top">
-          <span className="sidebar-brand">Fut Chatbot</span>
+          <span className="sidebar-brand">Licita Chatbot</span>
           <button
             type="button"
             className="icon-button"
@@ -1183,7 +1183,7 @@ function App() {
           <span className="chat-header-title">
             {activeChat && chatTitle(activeChat)
               ? chatTitle(activeChat)
-              : 'Fut Chatbot'}
+              : 'Licita Chatbot'}
           </span>
         </header>
 

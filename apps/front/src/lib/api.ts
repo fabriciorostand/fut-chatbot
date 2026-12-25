@@ -2,8 +2,8 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 ).replace(/\/$/, '')
 
-export const CHAT_ID_STORAGE_KEY = 'bula-chat-id'
-export const FAILED_MESSAGE_STORAGE_KEY = 'bula-failed-message'
+export const CHAT_ID_STORAGE_KEY = 'licita-chat-id'
+export const FAILED_MESSAGE_STORAGE_KEY = 'licita-failed-message'
 
 /** Status retornado pela API quando a geração do título da primeira mensagem falha. */
 export const TITLE_GENERATION_FAILED_STATUS = 502

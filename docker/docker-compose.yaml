@@ -1,11 +1,11 @@
-name: fut
+name: licita
 
 services:
   api:
     build:
       context: ..
       dockerfile: docker/Dockerfile
-    image: fut-api
+    image: licita-api
     ports:
       - "8080:8080"
     depends_on:
@@ -16,7 +16,7 @@ services:
     env_file: ../.env
     environment:
       SPRING_PROFILES_ACTIVE: langfuse
-      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/fut-db
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/licita-db
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
@@ -27,17 +27,17 @@ services:
     ports:
       - "5433:5432"
     environment:
-      POSTGRES_DB: fut-db
+      POSTGRES_DB: licita-db
       POSTGRES_USER: root
       POSTGRES_PASSWORD: root
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U root -d fut-db || exit 1"]
+      test: ["CMD-SHELL", "pg_isready -U root -d licita-db || exit 1"]
       interval: 5s
       timeout: 5s
       retries: 3
       start_period: 30s
     volumes:
-      - postgres.fut-db:/var/lib/postgresql/data
+      - postgres.licita-db:/var/lib/postgresql/data
 
   ollama:
     image: ollama/ollama:latest
@@ -55,5 +55,5 @@ services:
               capabilities: [gpu]
 
 volumes:
-  postgres.fut-db:
+  postgres.licita-db:
   ollama.models:

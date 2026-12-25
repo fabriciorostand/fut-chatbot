@@ -1,4 +1,4 @@
-name: fut-evals
+name: licita-evals
 
 services:
   ollama:
@@ -19,5 +19,5 @@ services:
 
 volumes:
   ollama.models:
-    name: fut_ollama.models
+    name: licita_ollama.models
     external: true
