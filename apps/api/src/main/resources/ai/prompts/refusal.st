@@ -1,0 +1,1 @@
+Não posso atender a esse pedido. Posso ajudar com editais, custos, resultados e dúvidas sobre licitações.

@@ -8,6 +8,7 @@ import com.chatbot.licita.domains.chat.ChatEntity;
 import com.chatbot.licita.domains.chat.ChatRequestContext;
 import com.chatbot.licita.domains.chat.ChatRequestObservation;
 import com.chatbot.licita.domains.chat.ChatService;
+import com.chatbot.licita.domains.guard.InputGuard;
 import com.chatbot.licita.domains.message.dtos.FirstMessageResult;
 import com.chatbot.licita.domains.message.dtos.MessageHistoryResponse;
 import com.chatbot.licita.domains.message.dtos.MessageRequest;
@@ -34,6 +35,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class MessageService {
 
+    private final InputGuard inputGuard;
     private final Assistant assistant;
     private final ChatService chatService;
     private final MessageRepository messageRepository;
@@ -43,6 +45,7 @@ public class MessageService {
     private final BiddingRepository biddingRepository;
     private final UploadedFileService uploadedFileService;
     private final PromptTemplate missingNoticeTemplate;
+    private final PromptTemplate blockedMessageTemplate;
 
     public Flux<MessageResponse> sendMessage(UUID chatId, MessageRequest request) {
         ChatRequestContext context = new ChatRequestContext(request.message());
@@ -64,9 +67,14 @@ public class MessageService {
 
     private Flux<MessageResponse> continueChat(UUID chatId, ChatRequestContext context, MessageRequest request) {
         ChatEntity chat = chatService.findById(chatId);
+        context.setChatId(chatId);
+
+        if (inputGuard.blocks(request.message())) {
+            return refuse(context);
+        }
+
         List<UploadedFileEntity> files = uploadedFileService.findAllById(request.fileIds());
         List<BiddingEntity> previousBiddings = biddingsOfLastAnswer(chatId);
-        context.setChatId(chatId);
 
         saveMessage(chat, MessageSender.USER, request.message(), files);
 
@@ -74,6 +82,10 @@ public class MessageService {
     }
 
     private FirstMessageResult startChat(ChatRequestContext context, MessageRequest request) {
+        if (inputGuard.blocks(request.message())) {
+            return new FirstMessageResult(null, refuse(context));
+        }
+
         List<UploadedFileEntity> files = uploadedFileService.findAllById(request.fileIds());
         String subject = request.message().isBlank() ? uploadedFileService.excerptOf(request.fileIds()) : request.message();
         ChatEntity chat = chatService.save(chatService.generateTitle(subject));
@@ -82,6 +94,13 @@ public class MessageService {
         saveMessage(chat, MessageSender.USER, request.message(), files);
 
         return new FirstMessageResult(chat.getId(), askAssistant(chat, context, files, List.of()));
+    }
+
+    private Flux<MessageResponse> refuse(ChatRequestContext context) {
+        String refusal = blockedMessageTemplate.render();
+        context.getAnswer().append(refusal);
+
+        return Flux.just(MessageResponse.text(refusal), MessageResponse.finished(List.of()));
     }
 
     private Flux<MessageResponse> askAssistant(ChatEntity chat,

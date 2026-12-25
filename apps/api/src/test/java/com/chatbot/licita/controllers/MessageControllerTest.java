@@ -1,6 +1,7 @@
 package com.chatbot.licita.controllers;
 
 import com.chatbot.licita.domains.message.MessageService;
+import com.chatbot.licita.domains.message.dtos.FirstMessageResult;
 import com.chatbot.licita.domains.message.dtos.MessageRequest;
 import com.chatbot.licita.exceptions.GlobalHandler;
 import jakarta.persistence.EntityNotFoundException;
@@ -22,6 +23,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class MessageControllerTest {
@@ -76,10 +78,32 @@ class MessageControllerTest {
     }
 
     @Test
+    void returnsTheIdOfTheNewChat() throws Exception {
+        when(messageService.sendFirstMessage(any())).thenReturn(new FirstMessageResult(chatId, Flux.empty()));
+
+        sendFirst().andExpect(status().isOk())
+                .andExpect(header().string("X-Chat-Id", chatId.toString()));
+    }
+
+    @Test
+    void returnsNoChatIdWhenTheFirstMessageIsBlocked() throws Exception {
+        when(messageService.sendFirstMessage(any())).thenReturn(new FirstMessageResult(null, Flux.empty()));
+
+        sendFirst().andExpect(status().isOk())
+                .andExpect(header().doesNotExist("X-Chat-Id"));
+    }
+
+    @Test
     void returnsNotFoundForUnknownFile() throws Exception {
         when(messageService.sendMessage(any(), any())).thenThrow(new EntityNotFoundException());
 
         send("{\"fileIds\": [\"" + UUID.randomUUID() + "\"]}").andExpect(status().isNotFound());
+    }
+
+    private ResultActions sendFirst() throws Exception {
+        return mockMvc.perform(post("/api/chats/first-message")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"message\": \"O que é pregão?\"}"));
     }
 
     private ResultActions send(String body) throws Exception {

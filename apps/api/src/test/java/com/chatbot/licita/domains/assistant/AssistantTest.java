@@ -127,7 +127,8 @@ class AssistantTest {
 
         assistant.answer(chatRequest, List.of(notice), List.of(security)).blockLast();
 
-        assertThat(messagesOf(0).get(0).getText().replace(System.lineSeparator(), "\n")).endsWith("""
+        String instructions = messagesOf(0).get(0).getText().replace(System.lineSeparator(), "\n");
+        assertThat(instructions).contains("""
                 Data de hoje: 24/12/2026
 
                 Certames da conversa:
@@ -139,6 +140,7 @@ class AssistantTest {
                 Certames tratados na última resposta:
                 - Certame 7/2026 - INSS - Vigilância, PNCP 29979036000140-1-000007/2026
                 """);
+        assertThat(instructions.strip()).endsWith("\"Não posso atender a esse pedido. Posso ajudar com editais, custos, resultados e dúvidas sobre licitações.\"");
         assertThat(messagesOf(0).get(1).getText()).isEqualTo("Enviei: edital.pdf");
     }
 

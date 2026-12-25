@@ -30,6 +30,10 @@ public class MessageController {
             @RequestBody @Valid MessageRequest request) {
         FirstMessageResult result = messageService.sendFirstMessage(request);
 
+        if (result.chatId() == null) {
+            return ResponseEntity.ok(result.stream());
+        }
+
         return ResponseEntity.ok()
                 .header("X-Chat-Id", result.chatId().toString())
                 .body(result.stream());

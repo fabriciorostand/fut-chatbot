@@ -20,6 +20,8 @@ services:
       SPRING_DATASOURCE_USERNAME: root
       SPRING_DATASOURCE_PASSWORD: root
       SPRING_AI_OLLAMA_BASE_URL: http://ollama:11434
+    volumes:
+      - input-guard.models:/root/.licita/models
   
   db:
     image: pgvector/pgvector:pg17
@@ -57,3 +59,4 @@ services:
 volumes:
   postgres.licita-db:
   ollama.models:
+  input-guard.models:

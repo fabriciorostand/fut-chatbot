@@ -24,6 +24,9 @@ public class AssistantConfig {
     @Value("classpath:ai/prompts/assistant-system.st")
     private Resource systemPrompt;
 
+    @Value("classpath:ai/prompts/refusal.st")
+    private Resource refusalPrompt;
+
     @Value("classpath:ai/prompts/last-tool-round.st")
     private Resource lastToolRoundPrompt;
 
@@ -45,8 +48,12 @@ public class AssistantConfig {
                                           ChatMemory chatMemory,
                                           ToolRoundsAdvisor toolRoundsAdvisor,
                                           List<AssistantTool> tools) {
+        String refusal = new PromptTemplate(refusalPrompt).render();
+
         return llmCallClients.builderFor(LlmCall.CONDUCT_CHAT)
-                .defaultSystem(systemPrompt)
+                .defaultSystem(system -> system
+                        .text(systemPrompt)
+                        .param("refusal", refusal))
                 .defaultTools(tools.toArray())
                 .defaultAdvisors(advisors -> advisors
                         .advisors(

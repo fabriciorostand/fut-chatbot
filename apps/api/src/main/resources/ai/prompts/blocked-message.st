@@ -1,0 +1,1 @@
+{refusal} Se foi um engano, reescreva a mensagem e, se havia arquivos, anexe-os de novo.
