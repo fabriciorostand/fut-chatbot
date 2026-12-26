@@ -1,8 +1,5 @@
 package com.chatbot.licita.domains.biddingresult;
 
-import com.chatbot.licita.domains.biddingresult.pncp.PncpAgency;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchase;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpUnit;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -42,15 +39,6 @@ class BiddingOutcomeDescriptionTest {
     void explainsWhyThereIsNoResult() {
         assertThat(description.describe(BiddingOutcome.without(OutcomeStatus.WITHOUT_WINNER)))
                 .isEqualTo("O certame está no PNCP, mas ainda não há vencedor publicado.");
-    }
-
-    @Test
-    void listsTheBiddingsWithTheSameNumber() {
-        PncpPurchase option = new PncpPurchase("29979036000140-1-000044/2025", 44, "90001", 2025, "35014.1/2025", "Pregão - Eletrônico", "Limpeza",
-                new PncpAgency("29979036000140", "INSS"), new PncpUnit("SUPERINTENDENCIA SUL", "SC"));
-
-        assertThat(description.describe(BiddingOutcome.several(List.of(option))))
-                .endsWith("Certames encontrados:\n- Pregão - Eletrônico 90001/2025, unidade SUPERINTENDENCIA SUL (SC), PNCP 29979036000140-1-000044/2025: Limpeza");
     }
 
     private BiddingResultEntity result(int item, String itemDescription, String winner, String document, String quantity, String unitPrice) {

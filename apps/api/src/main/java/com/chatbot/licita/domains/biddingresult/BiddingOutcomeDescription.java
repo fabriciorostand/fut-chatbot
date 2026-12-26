@@ -1,6 +1,5 @@
 package com.chatbot.licita.domains.biddingresult;
 
-import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchase;
 import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
@@ -20,14 +19,6 @@ public class BiddingOutcomeDescription {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     public String describe(BiddingOutcome outcome) {
-        if (outcome.status() == OutcomeStatus.SEVERAL) {
-            return outcome.status().getDescription() + "\n\nCertames encontrados:\n" + optionsOf(outcome.options());
-        }
-
-        if (outcome.status() == OutcomeStatus.INCOMPLETE) {
-            return outcome.status().getDescription() + " Falta o usuário informar: " + String.join(", ", outcome.missing()) + ".";
-        }
-
         if (!outcome.isPublished()) {
             return outcome.status().getDescription();
         }
@@ -46,18 +37,6 @@ public class BiddingOutcomeDescription {
                 money(totalOf(outcome.results())),
                 winnersOf(outcome.results()),
                 itemsOf(outcome.results()));
-    }
-
-    private String optionsOf(List<PncpPurchase> options) {
-        return options.stream()
-                .map(this::describeOption)
-                .collect(Collectors.joining("\n"));
-    }
-
-    private String describeOption(PncpPurchase option) {
-        return "- " + option.modality() + " " + option.number() + "/" + option.year()
-                + ", unidade " + option.unit().name() + " (" + option.unit().state() + ")"
-                + ", PNCP " + option.controlNumber() + ": " + option.object();
     }
 
     public String winnersOf(List<BiddingResultEntity> results) {

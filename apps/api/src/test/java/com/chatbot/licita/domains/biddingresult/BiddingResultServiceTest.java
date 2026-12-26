@@ -4,17 +4,16 @@ import com.chatbot.licita.domains.bidding.BiddingEntity;
 import com.chatbot.licita.domains.bidding.BiddingIndex;
 import com.chatbot.licita.domains.bidding.BiddingService;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpAgency;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpAgencySearch;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpApi;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpItem;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpItemResult;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchase;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchaseMatcher;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchaseSearch;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpUnit;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpWinners;
 import com.chatbot.licita.domains.uploadedfile.identification.IdentificationModel;
 import com.chatbot.licita.evals.EvalDatabase;
+import com.chatbot.licita.exceptions.InPersonBiddingsUnavailableException;
 import com.chatbot.licita.mappers.BiddingMapperImpl;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,7 +37,6 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -52,11 +50,11 @@ import static org.mockito.Mockito.when;
 @DataJpaTest
 @Testcontainers
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
-@Import({BiddingResultService.class, PncpWinners.class, PncpPurchaseMatcher.class, BiddingService.class, BiddingIndex.class, BiddingMapperImpl.class})
+@Import({BiddingResultService.class, PncpWinners.class, BiddingService.class, BiddingIndex.class, BiddingMapperImpl.class})
 class BiddingResultServiceTest {
 
     private static final String CNPJ = "27834977000160";
-    private static final AskedBidding ASKED = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", "");
+    private static final String PNCP_NUMBER = "27834977000160-1-000024/2026";
 
     @Container
     private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer(EvalDatabase.PGVECTOR);
@@ -72,9 +70,6 @@ class BiddingResultServiceTest {
 
     @MockitoBean
     private PncpPurchaseSearch pncpPurchaseSearch;
-
-    @MockitoBean
-    private PncpAgencySearch pncpAgencySearch;
 
     @MockitoBean
     private PncpApi pncpApi;
@@ -130,7 +125,7 @@ class BiddingResultServiceTest {
         when(pncpPurchaseSearch.find(bidding)).thenReturn(List.of(purchase(24)));
         when(pncpApi.itemsOf(CNPJ, 2026, 24, 1, 500)).thenReturn(List.of(new PncpItem(1, "Instalação", false)));
 
-        assertThat(biddingResultService.outcomeOf(bidding).status()).isEqualTo(OutcomeStatus.WITHOUT_WINNER);
+        assertThat(biddingResultService.outcomeOf(bidding)).isEqualTo(BiddingOutcome.withoutWinner(List.of(purchase(24))));
         assertThat(biddingResultService.outcomeOf(bidding).status()).isEqualTo(OutcomeStatus.WITHOUT_WINNER);
 
         assertThat(biddingResultRepository.count()).isZero();
@@ -155,12 +150,19 @@ class BiddingResultServiceTest {
     }
 
     @Test
+    void tellsWhenOnlyTheInPersonBiddingsCouldNotBeListed() {
+        BiddingEntity bidding = bidding();
+        when(pncpPurchaseSearch.find(bidding)).thenThrow(new InPersonBiddingsUnavailableException(new ResourceAccessException("timeout")));
+
+        assertThat(biddingResultService.outcomeOf(bidding).status()).isEqualTo(OutcomeStatus.IN_PERSON_UNAVAILABLE);
+    }
+
+    @Test
     void savesTheWinnersOfABiddingWithoutFiles() {
-        when(pncpAgencySearch.cnpjOf(ASKED)).thenReturn(Optional.of(CNPJ));
-        when(pncpPurchaseSearch.find(ASKED, CNPJ)).thenReturn(List.of(purchase(24)));
+        when(pncpApi.purchaseOf(CNPJ, 2026, 24)).thenReturn(purchase(24));
         publishWinnerOf(24);
 
-        BiddingOutcome outcome = biddingResultService.outcomeOf(ASKED);
+        BiddingOutcome outcome = biddingResultService.outcomeOf(PNCP_NUMBER);
 
         assertThat(outcome.results()).extracting(BiddingResultEntity::getWinnerName).containsExactly("MONITCALL");
         assertThat(outcome.bidding().label()).isEqualTo("Pregão Eletrônico 5/2026 - SAAE");
@@ -168,41 +170,25 @@ class BiddingResultServiceTest {
     }
 
     @Test
-    void showsTheOptionsWhenTheNumberIsRepeated() {
-        PncpPurchase first = purchase(24, "1/2025");
-        PncpPurchase second = purchase(31, "2/2025");
-        when(pncpAgencySearch.cnpjOf(ASKED)).thenReturn(Optional.of(CNPJ));
-        when(pncpPurchaseSearch.find(ASKED, CNPJ)).thenReturn(List.of(first, second));
-
-        assertThat(biddingResultService.outcomeOf(ASKED)).isEqualTo(BiddingOutcome.several(List.of(first, second)));
-        assertThat(biddingResultRepository.count()).isZero();
-    }
-
-    @Test
     void readsTheChosenBiddingOnlyOnce() {
-        AskedBidding chosen = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000024/2026");
         when(pncpApi.purchaseOf(CNPJ, 2026, 24)).thenReturn(purchase(24));
         publishWinnerOf(24);
 
-        biddingResultService.outcomeOf(chosen);
+        biddingResultService.outcomeOf(PNCP_NUMBER);
         entityManager.flush();
         entityManager.clear();
 
-        assertThat(biddingResultService.outcomeOf(chosen).results()).hasSize(1);
+        assertThat(biddingResultService.outcomeOf(PNCP_NUMBER).results()).hasSize(1);
         verify(pncpApi, times(1)).purchaseOf(CNPJ, 2026, 24);
         verifyNoInteractions(pncpPurchaseSearch);
     }
 
     @Test
-    void tellsWhatIsMissingToFindTheBidding() {
-        AskedBidding withoutNumber = new AskedBidding(List.of("SAAE"), "Linhares", "Pregão", "", "");
-        AskedBidding unknown = new AskedBidding(List.of(), "", "", "", "27834977000160-1-000099/2026");
-        when(pncpAgencySearch.cnpjOf(ASKED)).thenReturn(Optional.empty());
+    void tellsWhenThePncpNumberDoesNotExist() {
         when(pncpApi.purchaseOf(CNPJ, 2026, 99)).thenThrow(HttpClientErrorException.create(HttpStatus.NOT_FOUND, "", HttpHeaders.EMPTY, new byte[0], null));
 
-        assertThat(biddingResultService.outcomeOf(withoutNumber).status()).isEqualTo(OutcomeStatus.INCOMPLETE);
-        assertThat(biddingResultService.outcomeOf(ASKED).status()).isEqualTo(OutcomeStatus.AGENCY_NOT_FOUND);
-        assertThat(biddingResultService.outcomeOf(unknown).status()).isEqualTo(OutcomeStatus.NOT_FOUND);
+        assertThat(biddingResultService.outcomeOf("27834977000160-1-000099/2026").status()).isEqualTo(OutcomeStatus.NOT_FOUND);
+        assertThat(biddingResultService.outcomeOf("5/2026").status()).isEqualTo(OutcomeStatus.NOT_FOUND);
     }
 
     private void publishWinnerOf(int sequence) {
@@ -221,12 +207,8 @@ class BiddingResultServiceTest {
     }
 
     private PncpPurchase purchase(int sequence) {
-        return purchase(sequence, "001361/2025");
-    }
-
-    private PncpPurchase purchase(int sequence, String process) {
-        return new PncpPurchase("27834977000160-1-0000" + sequence + "/2026", sequence, "000005", 2026, process, "Pregão - Eletrônico", "Mensageria",
-                new PncpAgency(CNPJ, "SAAE"), new PncpUnit("SEDE", "ES"));
+        return new PncpPurchase("27834977000160-1-0000" + sequence + "/2026", sequence, "000005", 2026, "001361/2025", "Pregão - Eletrônico", "Mensageria",
+                new PncpAgency(CNPJ, "SAAE"), new PncpUnit("SEDE", "ES"), null);
     }
 
     private PncpItemResult result(String supplier, String total, String canceledAt, int rank) {

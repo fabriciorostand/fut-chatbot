@@ -5,12 +5,12 @@ import com.chatbot.licita.domains.bidding.BiddingEntity;
 import com.chatbot.licita.domains.bidding.BiddingService;
 import com.chatbot.licita.domains.bidding.similar.SimilarBiddingDescription;
 import com.chatbot.licita.domains.bidding.similar.SimilarBiddingFinder;
-import com.chatbot.licita.domains.biddingresult.AskedBidding;
 import com.chatbot.licita.domains.biddingresult.BiddingOutcome;
 import com.chatbot.licita.domains.biddingresult.BiddingOutcomeDescription;
 import com.chatbot.licita.domains.biddingresult.BiddingResultEntity;
 import com.chatbot.licita.domains.biddingresult.BiddingResultService;
 import com.chatbot.licita.domains.biddingresult.OutcomeStatus;
+import com.chatbot.licita.domains.biddingresult.subagent.PncpSubagent;
 import com.chatbot.licita.domains.challenge.ChallengeDeadline;
 import com.chatbot.licita.domains.challenge.ChallengeMaterial;
 import com.chatbot.licita.domains.challenge.ChallengePreparer;
@@ -97,6 +97,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @DataJpaTest
@@ -105,7 +106,7 @@ import static org.mockito.Mockito.when;
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 @Import({
         LawTool.class, FileSearchTool.class, RequirementTool.class, ComplianceTool.class, TeamTool.class, ClauseTool.class,
-        InconsistencyTool.class, CompanyTool.class, CostTools.class, ResultTools.class, SimilarBiddingTools.class, ChallengeTool.class,
+        InconsistencyTool.class, CompanyTool.class, CostTools.class, PncpTool.class, SimilarBiddingTools.class, ChallengeTool.class,
         SourceFormatter.class, LegalReferences.class, CitationParser.class, ChunkFormatter.class, RequirementService.class, ComplianceService.class, ReferenceDates.class,
         CompanyProfileService.class, CollectiveAgreementService.class, BiddingOutcomeDescription.class, SimilarBiddingDescription.class,
         UploadedFileService.class, UploadedFileMapperImpl.class, BiddingMapperImpl.class, PdfReader.class, SignatureDate.class,
@@ -146,7 +147,7 @@ class AssistantToolsTest {
     private CostTools costTools;
 
     @Autowired
-    private ResultTools resultTools;
+    private PncpTool pncpTool;
 
     @Autowired
     private SimilarBiddingTools similarBiddingTools;
@@ -189,6 +190,9 @@ class AssistantToolsTest {
 
     @MockitoBean
     private BiddingResultService biddingResultService;
+
+    @MockitoBean
+    private PncpSubagent pncpSubagent;
 
     @MockitoBean
     private SimilarBiddingFinder similarBiddingFinder;
@@ -485,7 +489,7 @@ class AssistantToolsTest {
         send(upload("edital.pdf", bidding));
         when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.published(List.of(resultOf(bidding))));
 
-        assertThat(resultTools.findResult(1, toolContext)).contains("- MONITCALL (CNPJ 03.063.803/0001-83): total R$ 46.680,00");
+        assertThat(pncpTool.searchPncp("Quem venceu?", 1, toolContext)).contains("- MONITCALL (CNPJ 03.063.803/0001-83): total R$ 46.680,00");
         assertThat(chatRequest.getPncpNumbers()).containsExactly("27834977000160-1-000024/2026");
     }
 
@@ -494,21 +498,26 @@ class AssistantToolsTest {
         sendNotice();
         when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.without(OutcomeStatus.WITHOUT_WINNER));
 
-        assertThat(resultTools.findResult(1, toolContext)).endsWith("O certame está no PNCP, mas ainda não há vencedor publicado.");
+        assertThat(pncpTool.searchPncp("Quem venceu?", 1, toolContext)).endsWith("O certame está no PNCP, mas ainda não há vencedor publicado.");
         assertThat(chatRequest.getPncpNumbers()).isEmpty();
     }
 
     @Test
-    void findsTheResultOfABiddingOutsideTheChat() {
-        BiddingEntity bidding = biddingOf("5", "SAAE de Linhares");
-        bidding.setPncpNumber("27834977000160-1-000024/2026");
-        AskedBidding asked = new AskedBidding(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", null);
-        when(biddingResultService.outcomeOf(asked)).thenReturn(BiddingOutcome.published(List.of(resultOf(bidding))));
+    void asksTheSubagentAboutABiddingOutsideTheChat() {
+        when(pncpSubagent.consult(chatRequest, "Pregão 5/2026 do SAAE de Linhares")).thenReturn("O certame ainda não foi entregue: falta o estado.");
 
-        assertThat(resultTools.findPublishedResult(List.of("SAAE de Linhares"), "Linhares", "Pregão", "5/2026", null, toolContext))
-                .contains("MONITCALL");
-        assertThat(chatRequest.getBiddings()).containsExactly(bidding);
-        assertThat(chatRequest.getPncpNumbers()).containsExactly("27834977000160-1-000024/2026");
+        assertThat(pncpTool.searchPncp("Pregão 5/2026 do SAAE de Linhares", null, toolContext)).isEqualTo("O certame ainda não foi entregue: falta o estado.");
+        verifyNoInteractions(biddingResultService);
+    }
+
+    @Test
+    void doesNotAskTheSubagentAboutABiddingOfTheChat() throws IOException {
+        sendNotice();
+        when(biddingResultService.outcomeOf(any(BiddingEntity.class))).thenReturn(BiddingOutcome.without(OutcomeStatus.NOT_FOUND));
+
+        assertThat(pncpTool.searchPncp("Quem venceu?", 1, toolContext)).contains(OutcomeStatus.NOT_FOUND.getDescription());
+        assertThat(pncpTool.searchPncp("Quem venceu?", 9, toolContext)).isEqualTo(AssistantTool.UNKNOWN_BIDDING);
+        verifyNoInteractions(pncpSubagent);
     }
 
     @Test

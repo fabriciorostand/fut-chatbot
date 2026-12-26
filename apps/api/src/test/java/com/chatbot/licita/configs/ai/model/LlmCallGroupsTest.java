@@ -24,8 +24,8 @@ class LlmCallGroupsTest {
             Map.entry("AI_EXPAND_SEARCH_MODEL", "interno"),
             Map.entry("AI_EXTRACT_REFERENCES_PROVIDER", "ollama"),
             Map.entry("AI_EXTRACT_REFERENCES_MODEL", "interno"),
-            Map.entry("AI_FIND_PUBLISHED_BIDDING_PROVIDER", "ollama"),
-            Map.entry("AI_FIND_PUBLISHED_BIDDING_MODEL", "interno"),
+            Map.entry("AI_PNCP_SUBAGENT_PROVIDER", "ollama"),
+            Map.entry("AI_PNCP_SUBAGENT_MODEL", "interno"),
             Map.entry("AI_FIND_SIMILAR_BIDDINGS_PROVIDER", "gemini"),
             Map.entry("AI_FIND_SIMILAR_BIDDINGS_MODEL", "semelhantes"),
             Map.entry("AI_GENERATE_TITLE_PROVIDER", "ollama"),
@@ -47,7 +47,7 @@ class LlmCallGroupsTest {
         LlmCallProperties properties = bind();
 
         assertEquals(new LlmCallSettings(AiProvider.OPENROUTER, "condutor", 16000, "medium", 32768), properties.settingsOf(LlmCall.CONDUCT_CHAT));
-        assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "interno", 500, null, null), properties.settingsOf(LlmCall.FIND_PUBLISHED_BIDDING));
+        assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "interno", 4000, null, null), properties.settingsOf(LlmCall.CONSULT_PNCP));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "comparador", 3000, "none", 32768), properties.settingsOf(LlmCall.COMPARE_REQUIREMENTS));
         assertEquals(new LlmCallSettings(AiProvider.OLLAMA, "interno", null, null, null), properties.settingsOf(LlmCall.READ_CHALLENGE_DEADLINE));
         assertEquals(new LlmCallSettings(AiProvider.GEMINI, "leitura", null, null, null), properties.settingsOf(LlmCall.READ_WHOLE_FILE));

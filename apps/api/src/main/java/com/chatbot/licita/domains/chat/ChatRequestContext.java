@@ -70,6 +70,11 @@ public class ChatRequestContext extends Observation.Context {
         }
     }
 
+    public void addPublished(BiddingEntity bidding) {
+        addBidding(bidding);
+        pncpNumbers.add(bidding.getPncpNumber());
+    }
+
     public Flux<String> progressSteps() {
         return progress.asFlux();
     }

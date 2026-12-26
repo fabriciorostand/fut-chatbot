@@ -10,7 +10,7 @@ public enum LlmCall {
     CONDUCT_CHAT("conduzir-conversa"),
     EXPAND_SEARCH("expandir-busca"),
     EXTRACT_REFERENCES("extrair-referencias"),
-    FIND_PUBLISHED_BIDDING("localizar-certame-no-pncp"),
+    CONSULT_PNCP("consultar-pncp"),
     FIND_SIMILAR_BIDDINGS("encontrar-semelhantes"),
     COMPARE_REQUIREMENTS("comparar-requisitos"),
     GENERATE_TITLE("gerar-titulo"),

@@ -5,22 +5,18 @@ import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchase;
 
 import java.util.List;
 
-public record BiddingOutcome(OutcomeStatus status, List<BiddingResultEntity> results, List<PncpPurchase> options, List<String> missing) {
+public record BiddingOutcome(OutcomeStatus status, List<BiddingResultEntity> results, List<PncpPurchase> purchases) {
 
     public static BiddingOutcome published(List<BiddingResultEntity> results) {
-        return new BiddingOutcome(OutcomeStatus.PUBLISHED, results, List.of(), List.of());
+        return new BiddingOutcome(OutcomeStatus.PUBLISHED, results, List.of());
     }
 
-    public static BiddingOutcome several(List<PncpPurchase> options) {
-        return new BiddingOutcome(OutcomeStatus.SEVERAL, List.of(), options, List.of());
+    public static BiddingOutcome withoutWinner(List<PncpPurchase> purchases) {
+        return new BiddingOutcome(OutcomeStatus.WITHOUT_WINNER, List.of(), purchases);
     }
 
     public static BiddingOutcome without(OutcomeStatus status) {
-        return new BiddingOutcome(status, List.of(), List.of(), List.of());
-    }
-
-    public static BiddingOutcome incomplete(List<String> missing) {
-        return new BiddingOutcome(OutcomeStatus.INCOMPLETE, List.of(), List.of(), missing);
+        return new BiddingOutcome(status, List.of(), List.of());
     }
 
     public boolean isPublished() {

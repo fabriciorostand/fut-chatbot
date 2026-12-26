@@ -2,13 +2,13 @@ package com.chatbot.licita.domains.biddingresult.pncp;
 
 import com.chatbot.licita.domains.bidding.BiddingEntity;
 import com.chatbot.licita.domains.bidding.NumberParts;
-import com.chatbot.licita.domains.biddingresult.AskedBidding;
 import org.springframework.stereotype.Component;
 
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Component
@@ -23,24 +23,34 @@ public class PncpPurchaseMatcher {
                 .toList();
         List<PncpPurchase> matching = sameNumber.isEmpty() ? sameProcess : sameNumber;
 
-        return separate(matching).size() == 1 ? matching : List.of();
+        return isSameBidding(matching) ? matching : List.of();
     }
 
-    public List<PncpPurchase> withNumberOf(AskedBidding asked, List<PncpPurchase> purchases) {
+    public List<PncpPurchase> withNumber(String number, int year, List<PncpPurchase> purchases) {
+        Map<NumberParts, PncpPurchase> purchaseByProcess = purchases.stream()
+                .filter(purchase -> purchase.year() == year)
+                .filter(purchase -> numberOf(purchase.number()).equals(numberOf(number)))
+                .collect(Collectors.toMap(
+                        purchase -> NumberParts.of(purchase.process()),
+                        Function.identity(),
+                        (first, second) -> first.hasResult() ? first : second,
+                        LinkedHashMap::new));
+
+        return List.copyOf(purchaseByProcess.values());
+    }
+
+    private boolean isSameBidding(List<PncpPurchase> purchases) {
         return purchases.stream()
-                .filter(purchase -> asked.year() == purchase.year())
-                .filter(purchase -> NumberParts.of(asked.numberWithoutYear()).equals(NumberParts.of(purchase.number())))
-                .toList();
+                .map(purchase -> List.of(NumberParts.of(purchase.number()), NumberParts.of(purchase.process())))
+                .distinct()
+                .count() == 1;
     }
 
-    public List<List<PncpPurchase>> separate(List<PncpPurchase> purchases) {
-        Map<List<NumberParts>, List<PncpPurchase>> purchasesByBidding = purchases.stream()
-                .collect(Collectors.groupingBy(
-                        purchase -> List.of(NumberParts.of(purchase.number()), NumberParts.of(purchase.process())),
-                        LinkedHashMap::new,
-                        Collectors.toList()));
+    private NumberParts numberOf(String number) {
+        String withoutYear = number.replaceFirst("/\\d{4}$", "");
+        String withoutPortalPrefix = withoutYear.replaceFirst("^9(?=\\d{4}$)", "");
 
-        return List.copyOf(purchasesByBidding.values());
+        return NumberParts.of(withoutPortalPrefix);
     }
 
     private boolean hasProcess(PncpPurchase purchase, String process) {

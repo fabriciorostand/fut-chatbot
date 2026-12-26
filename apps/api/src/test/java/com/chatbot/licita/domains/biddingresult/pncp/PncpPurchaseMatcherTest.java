@@ -1,9 +1,9 @@
 package com.chatbot.licita.domains.biddingresult.pncp;
 
 import com.chatbot.licita.domains.bidding.BiddingEntity;
-import com.chatbot.licita.domains.biddingresult.AskedBidding;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -47,15 +47,21 @@ class PncpPurchaseMatcherTest {
     }
 
     @Test
-    void separatesTheBiddingsWithTheAskedNumber() {
-        PncpPurchase first = purchase(59, "90001", "35014.1/2025");
-        PncpPurchase republished = purchase(60, "90001", "35014.1/2025");
-        PncpPurchase second = purchase(62, "90001", "35014.2/2025");
-        AskedBidding asked = new AskedBidding(List.of("INSS"), "INSS", "Pregão", "90001/2026", "");
+    void joinsTheSameBiddingPublishedWithTwoNumbersAndKeepsTheOneWithResult() {
+        PncpPurchase withoutResult = purchase(14, "7", "282");
+        PncpPurchase withResult = awarded(13, "90007", "0282");
 
-        List<PncpPurchase> found = matcher.withNumberOf(asked, List.of(first, purchase(61, "90002", "35014.3/2025"), republished, second));
+        assertThat(matcher.withNumber("7", 2026, List.of(withoutResult, withResult))).containsExactly(withResult);
+        assertThat(matcher.withNumber("90007/2026", 2026, List.of(withResult, withoutResult))).containsExactly(withResult);
+    }
 
-        assertThat(matcher.separate(found)).containsExactly(List.of(first, republished), List.of(second));
+    @Test
+    void showsEveryBiddingWithTheNumberWhenTheProcessesAreDifferent() {
+        PncpPurchase health = purchase(9, "000001", "017268/2024");
+        PncpPurchase education = awarded(51, "000001", "022292/2024");
+
+        assertThat(matcher.withNumber("1", 2026, List.of(health, purchase(10, "000011", "019631/2024"), education))).containsExactly(health, education);
+        assertThat(matcher.withNumber("1", 2025, List.of(health, education))).isEmpty();
     }
 
     private List<PncpPurchase> matching(String number, String process, PncpPurchase... purchases) {
@@ -68,8 +74,16 @@ class PncpPurchaseMatcherTest {
     }
 
     private PncpPurchase purchase(int sequence, String number, String process) {
+        return purchase(sequence, number, process, null);
+    }
+
+    private PncpPurchase awarded(int sequence, String number, String process) {
+        return purchase(sequence, number, process, BigDecimal.TEN);
+    }
+
+    private PncpPurchase purchase(int sequence, String number, String process, BigDecimal awardedValue) {
         return new PncpPurchase("control-" + sequence, sequence, number, 2026, process, "Pregão - Eletrônico", "Mensageria",
-                new PncpAgency("27834977000160", "SAAE"), new PncpUnit("SEDE", "ES"));
+                new PncpAgency("27834977000160", "SAAE"), new PncpUnit("SEDE", "ES"), awardedValue);
     }
 
 }

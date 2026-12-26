@@ -8,4 +8,13 @@ public record PncpModality(
         @JsonProperty("nome") String name
 
 ) {
+
+    public String words() {
+        return PortalName.of(name).words();
+    }
+
+    public boolean isInPerson() {
+        return words().endsWith("PRESENCIAL");
+    }
+
 }

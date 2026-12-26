@@ -42,15 +42,26 @@ class PncpApiTest {
                 {"data": [{"numeroControlePNCP": "27834977000160-1-000024/2026", "sequencialCompra": 24, "numeroCompra": "000005",
                 "anoCompra": 2026, "processo": "001361/2025", "modalidadeNome": "Pregão - Eletrônico", "objetoCompra": "Mensageria",
                 "orgaoEntidade": {"cnpj": "27834977000160", "razaoSocial": "SAAE", "esferaId": "M"},
-                "unidadeOrgao": {"nomeUnidade": "SEDE", "ufSigla": "ES"}}],
+                "unidadeOrgao": {"nomeUnidade": "SEDE", "ufSigla": "ES"}, "valorTotalHomologado": 49680.5}],
                 "totalPaginas": 1, "paginasRestantes": 0}
                 """);
 
         assertThat(pncpApi.purchasesOf("27834977000160", 6, LocalDate.of(2026, 2, 8), LocalDate.of(2026, 4, 20), 1, 50)).contains(
                 new PncpPurchasePage(List.of(new PncpPurchase("27834977000160-1-000024/2026", 24, "000005", 2026, "001361/2025",
-                        "Pregão - Eletrônico", "Mensageria", new PncpAgency("27834977000160", "SAAE"), new PncpUnit("SEDE", "ES"))), 0));
+                        "Pregão - Eletrônico", "Mensageria", new PncpAgency("27834977000160", "SAAE"), new PncpUnit("SEDE", "ES"), new BigDecimal("49680.5"))), 0));
         assertThat(requests).containsExactly("/api/consulta/v1/contratacoes/publicacao?cnpj=27834977000160&codigoModalidadeContratacao=6"
                 + "&dataInicial=20260208&dataFinal=20260420&pagina=1&tamanhoPagina=50");
+    }
+
+    @Test
+    void readsTheCityOfEachUnit() {
+        answer("""
+                [{"codigoUnidade": "1", "nomeUnidade": "SEDE", "municipio": {"nome": "Viana", "codigoIbge": "3205101",
+                "uf": {"siglaUF": "ES", "nomeUF": "Espírito Santo"}}}]
+                """);
+
+        assertThat(pncpApi.unitsOf("27165547000101")).containsExactly(new PncpAgencyUnit(new PncpCity("Viana", new PncpState("ES"))));
+        assertThat(requests).containsExactly("/api/pncp/v1/orgaos/27165547000101/unidades");
     }
 
     @Test

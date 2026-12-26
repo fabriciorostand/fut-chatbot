@@ -4,14 +4,13 @@ import com.chatbot.licita.domains.bidding.BiddingDetails;
 import com.chatbot.licita.domains.bidding.BiddingEntity;
 import com.chatbot.licita.domains.bidding.BiddingRepository;
 import com.chatbot.licita.domains.bidding.BiddingService;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpAgencySearch;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpApi;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpControlNumber;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchase;
-import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchaseMatcher;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpPurchaseSearch;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpWinner;
 import com.chatbot.licita.domains.biddingresult.pncp.PncpWinners;
+import com.chatbot.licita.exceptions.InPersonBiddingsUnavailableException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +19,6 @@ import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClientException;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -33,8 +31,6 @@ public class BiddingResultService {
     private final BiddingService biddingService;
     private final BiddingResultRepository biddingResultRepository;
     private final PncpPurchaseSearch pncpPurchaseSearch;
-    private final PncpAgencySearch pncpAgencySearch;
-    private final PncpPurchaseMatcher pncpPurchaseMatcher;
     private final PncpApi pncpApi;
     private final PncpWinners pncpWinners;
 
@@ -50,20 +46,10 @@ public class BiddingResultService {
     }
 
     @Transactional
-    public BiddingOutcome outcomeOf(AskedBidding asked) {
-        Optional<PncpControlNumber> controlNumber = asked.controlNumber();
-
-        if (controlNumber.isPresent()) {
-            return outcomeOf(controlNumber.get());
-        }
-
-        if (!asked.missing().isEmpty()) {
-            return BiddingOutcome.incomplete(asked.missing());
-        }
-
-        return consult(() -> pncpAgencySearch.cnpjOf(asked)
-                .map(cnpj -> outcomeOf(asked, cnpj))
-                .orElse(BiddingOutcome.without(OutcomeStatus.AGENCY_NOT_FOUND)));
+    public BiddingOutcome outcomeOf(String pncpNumber) {
+        return PncpControlNumber.of(pncpNumber)
+                .map(this::outcomeOf)
+                .orElse(BiddingOutcome.without(OutcomeStatus.NOT_FOUND));
     }
 
     private BiddingOutcome outcomeOf(PncpControlNumber controlNumber) {
@@ -82,19 +68,6 @@ public class BiddingResultService {
         });
     }
 
-    private BiddingOutcome outcomeOf(AskedBidding asked, String cnpj) {
-        List<PncpPurchase> purchases = pncpPurchaseSearch.find(asked, cnpj);
-        List<List<PncpPurchase>> biddings = pncpPurchaseMatcher.separate(purchases);
-
-        if (biddings.size() > 1) {
-            return BiddingOutcome.several(biddings.stream()
-                    .map(published -> published.get(0))
-                    .toList());
-        }
-
-        return outcomeOf(purchases, this::register);
-    }
-
     private BiddingOutcome outcomeOf(List<PncpPurchase> purchases, Function<PncpPurchase, BiddingEntity> biddingOf) {
         if (purchases.isEmpty()) {
             return BiddingOutcome.without(OutcomeStatus.NOT_FOUND);
@@ -108,7 +81,7 @@ public class BiddingResultService {
             }
         }
 
-        return BiddingOutcome.without(OutcomeStatus.WITHOUT_WINNER);
+        return BiddingOutcome.withoutWinner(purchases);
     }
 
     private BiddingOutcome consult(Supplier<BiddingOutcome> consultation) {
@@ -116,6 +89,10 @@ public class BiddingResultService {
             return consultation.get();
         } catch (HttpClientErrorException.NotFound exception) {
             return BiddingOutcome.without(OutcomeStatus.NOT_FOUND);
+        } catch (InPersonBiddingsUnavailableException exception) {
+            log.warn("PNCP did not list the in-person biddings", exception);
+
+            return BiddingOutcome.without(OutcomeStatus.IN_PERSON_UNAVAILABLE);
         } catch (RestClientException exception) {
             log.warn("PNCP did not answer", exception);
 
